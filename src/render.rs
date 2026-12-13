@@ -1,6 +1,6 @@
 use core::fmt;
 
-use crate::{IMAGE_SIZE, Identicon, MARGIN};
+use crate::{DEFAULT_EDGE, DEFAULT_MARGIN, IMAGE_SIZE, Identicon, MARGIN};
 
 /// Requested square raster size and minimum margin, in pixels.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
@@ -52,8 +52,8 @@ impl Layout {
 impl Default for Layout {
     fn default() -> Self {
         Self {
-            edge: 420,
-            margin: 30,
+            edge: DEFAULT_EDGE,
+            margin: DEFAULT_MARGIN,
         }
     }
 }
@@ -112,8 +112,7 @@ impl<'a> Renderer<'a> {
     /// Resolve the default size of 420 pixels with a minimum 30-pixel margin.
     #[must_use]
     pub fn with_default_layout(icon: &'a Identicon) -> Self {
-        const EDGE: u32 = 420;
-        Self::resolve(icon, EDGE, IMAGE_SIZE - MARGIN * 2)
+        Self::resolve(icon, DEFAULT_EDGE, IMAGE_SIZE - MARGIN * 2)
     }
 
     fn resolve(icon: &'a Identicon, edge: u32, available: usize) -> Self {
@@ -169,6 +168,11 @@ impl<'a> Renderer<'a> {
             return Err(RenderError(()));
         }
 
+        self.paint_image(output);
+        Ok(())
+    }
+
+    fn paint_image(&self, output: &mut [u8]) {
         let stride = self.rgb_row_len();
         let band_len = stride * self.pitch;
         let (top, output) = output.split_at_mut(stride * self.origin);
@@ -178,7 +182,6 @@ impl<'a> Renderer<'a> {
             self.paint_repeat(band, self.origin + index * self.pitch);
         }
         self.paint_repeat(bottom, self.edge as usize - 1);
-        Ok(())
     }
 
     /// Render an entire image into a newly allocated RGB8 buffer.
@@ -189,7 +192,7 @@ impl<'a> Renderer<'a> {
     #[cfg(feature = "alloc")]
     pub fn render_rgb(&self) -> Result<alloc::vec::Vec<u8>, alloc::collections::TryReserveError> {
         let mut output = allocate(self.rgb_len())?;
-        let _ = self.render_rgb_into(&mut output);
+        self.paint_image(&mut output);
         Ok(output)
     }
 

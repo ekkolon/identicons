@@ -91,3 +91,4 @@ jobs:
           tar --extract --gzip --file "$archive" --directory "$RUNNER_TEMP/cargo-deny" --strip-components=1
           echo "$RUNNER_TEMP/cargo-deny" >> "$GITHUB_PATH"
       - run: cargo deny --locked check
+      - run: cargo deny --locked --manifest-path fuzz/Cargo.toml --config deny.toml check

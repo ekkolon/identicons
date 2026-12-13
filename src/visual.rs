@@ -173,7 +173,11 @@ impl VisualConfig<'_> {
     }
 }
 
-/// The encoding capacity of a fixed profile, symmetry and palette.
+/// The nominal encoding capacity of a fixed profile, symmetry and palette.
+///
+/// Blank remapping makes the centre-only pattern more probable. The
+/// 512-bit digest limits the number of reachable outputs, even if a
+/// configuration can encode more bits.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub struct VisualCapacity {
     /// Independent pattern bits before the single blank remapping.

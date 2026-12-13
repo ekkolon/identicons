@@ -3,13 +3,14 @@ name = "identicon-fuzz"
 version = "0.0.0"
 edition = "2024"
 publish = false
+license = "MIT"
 
 [package.metadata]
 cargo-fuzz = true
 
 [dependencies]
 libfuzzer-sys = { version = "0.4", default-features = false, features = ["link_libfuzzer"] }
-identicon = { path = "..", default-features = false, features = ["png", "svg"] }
+identicon = { version = "0.2", path = "..", default-features = false, features = ["png", "svg"] }
 
 [workspace]
 

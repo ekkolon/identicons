@@ -173,15 +173,17 @@ fn handles_non_utf8_paths_and_rejects_non_utf8_seeds() {
     use std::{ffi::OsString, os::unix::ffi::OsStringExt};
     let filename = OsString::from_vec(b"invalid-\xff.png".to_vec());
     let file = scratch("binary-path").with_file_name(&filename);
-    assert!(
-        bin()
-            .args(["1", "-o"])
-            .arg(&file)
-            .status()
-            .unwrap()
-            .success()
-    );
-    assert!(std::fs::remove_file(file).is_ok());
+    // POSIX arguments can carry arbitrary bytes, but some filesystems
+    // (including APFS) reject non-UTF-8 names before any bytes are written.
+    let path_supported = std::fs::File::create(&file).is_ok();
+    if path_supported {
+        std::fs::remove_file(&file).unwrap();
+    }
+    let output = bin().args(["1", "-o"]).arg(&file).output().unwrap();
+    assert_eq!(output.status.code(), Some(i32::from(!path_supported)));
+    if path_supported {
+        std::fs::remove_file(&file).unwrap();
+    }
     let out = bin().arg("--seed").arg(filename).output().unwrap();
     assert_eq!(out.status.code(), Some(2));
     assert_eq!(out.stdout, [] as [u8; 0]);

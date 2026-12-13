@@ -40,7 +40,10 @@ pub use visual::{
     VisualProfile,
 };
 
+const DEFAULT_EDGE: u32 = 420;
+const DEFAULT_MARGIN: u32 = 30;
+
 /// Edge length of a default raster in pixels.
-pub const IMAGE_SIZE: usize = 420;
+pub const IMAGE_SIZE: usize = DEFAULT_EDGE as usize;
 /// Default raster margin in pixels.
-pub const MARGIN: usize = 30;
+pub const MARGIN: usize = DEFAULT_MARGIN as usize;

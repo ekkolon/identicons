@@ -17,7 +17,9 @@ assert_eq!(icon.identity().as_bytes().len(), 64);
 
 Derive identities directly with `IdentityDigest::in_namespace` or
 `IdentityHasher`. Use `VisualConfig` to select the 27 × 27 dense format,
-mirroring, or a validated light, dark or custom palette. Raster layouts
+mirroring, or a validated light, dark or custom palette. The default
+profile works at small avatar sizes. Display the dense profile at 64 px
+or larger for clearer cell edges. Raster layouts
 preserve square cells and reject dimensions that would erase any cell.
 Use `Pattern` for grids and rows without rendering.
 
@@ -56,6 +58,7 @@ to dictionary recovery.
 [Identity and visual formats](docs/formats.md) specify bytes, palette,
 geometry, compatibility and collision models. [Engineering
 ledger](docs/hardening.md) records qualification and benchmark evidence.
+[Security policy](SECURITY.md) explains private disclosure.
 
 ## Migrating from 0.2
 

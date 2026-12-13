@@ -8,6 +8,11 @@ yanked = "deny"
 [licenses]
 allow = ["Apache-2.0", "CC0-1.0", "MIT", "Zlib"]
 
+# LLVM's libFuzzer is used only by the unpublished fuzz workspace.
+[[licenses.exceptions]]
+name = "libfuzzer-sys"
+allow = ["NCSA"]
+
 [bans]
 multiple-versions = "warn"
 wildcards = "deny"
