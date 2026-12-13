@@ -1,8 +1,9 @@
 [package]
 name = "identicon"
-version = "0.1.0"
+version = "0.2.0"
 edition = "2024"
-description = "Byte-exact re-implementation of GitHub's identicon generator (library + CLI)"
+rust-version = "1.85"
+description = "Deterministic, GitHub-inspired binary identicons (library + CLI)"
 license = "MIT"
 readme = "README.md"
 keywords = ["github", "identicon", "avatar", "png", "cli"]
@@ -18,9 +19,7 @@ name = "identicon"
 path = "src/main.rs"
 
 [dependencies]
-md-5 = { version = "0.11", default-features = false }
-
-[dev-dependencies]
+blake3 = { version = "1.8", features = ["pure"] }
 png = "0.18"
 
 [profile.release]

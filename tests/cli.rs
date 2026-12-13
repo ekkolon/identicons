@@ -23,7 +23,7 @@ fn writes_default_named_file_in_cwd() {
     let st = bin().arg("583231").current_dir(&dir).status().unwrap();
     assert!(st.success());
     let got = std::fs::read(dir.join("583231.png")).unwrap();
-    assert_eq!(got, Identicon::from_user_id(583_231).to_png());
+    assert_eq!(got, Identicon::from_user_id(583_231).to_png().unwrap());
 }
 
 #[test]
@@ -41,7 +41,7 @@ fn output_flag_forms_agree() {
 }
 
 #[test]
-fn stdout_streams_the_exact_png() {
+fn stdout_streams_the_library_png() {
     let mut child = bin()
         .args(["2", "-o", "-"])
         .stdout(Stdio::piped())
@@ -55,11 +55,11 @@ fn stdout_streams_the_exact_png() {
         .read_to_end(&mut bytes)
         .unwrap();
     assert!(child.wait().unwrap().success());
-    assert_eq!(bytes, Identicon::from_user_id(2).to_png());
+    assert_eq!(bytes, Identicon::from_user_id(2).to_png().unwrap());
 }
 
 #[test]
-fn info_prints_md5_colour_grid_and_writes_nothing() {
+fn info_prints_digest_colour_grid_and_writes_nothing() {
     let dir = scratch("info");
     std::fs::create_dir_all(&dir).unwrap();
     let out = bin()
@@ -68,9 +68,15 @@ fn info_prints_md5_colour_grid_and_writes_nothing() {
         .output()
         .unwrap();
     assert!(out.status.success());
+    let icon = Identicon::from_user_id(583_231);
+    let [r, g, b] = icon.color();
     assert_eq!(
         String::from_utf8(out.stdout).unwrap(),
-        "md5    b295bf8043975e176de44c2617751f8b\ncolor  #6addc5\ngrid\n.....\n.###.\n.#.#.\n##.##\n.....\n"
+        format!(
+            "blake3 {}\ncolor  #{r:02x}{g:02x}{b:02x}\ngrid\n{}",
+            icon.digest_hex(),
+            icon.grid_ascii()
+        )
     );
     assert!(!dir.join("583231.png").exists());
 }
@@ -86,7 +92,7 @@ fn seed_mode_matches_library() {
         .success());
     assert_eq!(
         std::fs::read(out).unwrap(),
-        Identicon::from_seed("héllo".as_bytes()).to_png()
+        Identicon::from_seed("héllo".as_bytes()).to_png().unwrap()
     );
 }
 

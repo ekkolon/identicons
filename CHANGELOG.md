@@ -1,5 +1,13 @@
 # Changelog
 
+## 0.2.0 (unreleased)
+
+- Replace MD5 with domain-separated BLAKE3 and expand the mirrored binary grid to 15 × 15.
+- Preserve the single-colour, muted GitHub-inspired aesthetic while preventing blank patterns.
+- Use the maintained PNG encoder instead of custom compression; encoding is fallible.
+- Declare Rust 1.85 MSRV and replace upstream drift tests with format and collision tests.
+- Breaking: new visual format, 32-byte digests and fallible PNG output.
+
 ## 0.1.0
 
 - Initial release: byte-exact re-implementation of GitHub's identicon generator

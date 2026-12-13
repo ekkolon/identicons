@@ -1,4 +1,4 @@
-//! `identicon` — generate GitHub identicons offline, byte-identical to github.com.
+//! Generate deterministic GitHub-inspired identicons offline.
 
 #![forbid(unsafe_code)]
 
@@ -10,7 +10,7 @@ use std::process::ExitCode;
 use identicon::Identicon;
 
 const USAGE: &str = "\
-identicon - GitHub identicon generator (byte-exact, offline)
+identicon - deterministic binary identicon generator (offline)
 
 USAGE:
     identicon <USER_ID> [-o <FILE>|-]
@@ -18,15 +18,13 @@ USAGE:
     identicon <USER_ID> --info
 
 ARGS:
-    <USER_ID>            GitHub NUMERIC user id (e.g. 583231 for @octocat).
-                         GitHub hashes the id, not the login.
+    <USER_ID>            Unsigned numeric identifier (canonical decimal representation).
 
 OPTIONS:
-        --seed <TEXT>    Hash arbitrary UTF-8 text instead of a user id
-                         (same pipeline; not something GitHub itself does)
+        --seed <TEXT>    Hash arbitrary UTF-8 text instead of a numeric id
     -o, --output <FILE>  Output path; '-' writes the PNG to stdout
                          [default: <USER_ID>.png, or identicon.png for --seed]
-        --info           Print md5, colour and grid to stdout; writes no image
+        --info           Print BLAKE3 digest, colour and grid to stdout; writes no image
                          unless -o is also given
     -h, --help           Print this help
     -V, --version        Print version
@@ -34,8 +32,6 @@ OPTIONS:
 EXIT CODES:
     0 success, 1 runtime error (I/O), 2 usage error
 
-Look up an id:  curl -sI https://github.com/<login>.png | grep -i '^location'
-                (the /u/<id> in the redirect target)
 ";
 
 enum Source {
@@ -93,7 +89,7 @@ fn parse<I: Iterator<Item = String>>(mut it: I) -> Result<Parsed, String> {
                 }
                 if arg.is_empty() || !arg.bytes().all(|b| b.is_ascii_digit()) {
                     return Err(format!(
-                        "'{arg}' is not a numeric user id (GitHub hashes the id, not the login)"
+                        "'{arg}' is not a numeric user id"
                     ));
                 }
                 id = Some(
@@ -145,7 +141,7 @@ fn run(args: &Args) -> Result<(), String> {
     if args.info {
         let [r, g, b] = icon.color();
         let text = format!(
-            "md5    {}\ncolor  #{r:02x}{g:02x}{b:02x}\ngrid\n{}",
+            "blake3 {}\ncolor  #{r:02x}{g:02x}{b:02x}\ngrid\n{}",
             icon.digest_hex(),
             icon.grid_ascii()
         );

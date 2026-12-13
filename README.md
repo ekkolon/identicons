@@ -1,72 +1,93 @@
 # identicon
 
-Byte-exact, offline re-implementation of GitHub's identicon generator, as a library and a CLI.
+Deterministic, GitHub-inspired binary identicons, as a Rust library and CLI.
+No network access, image storage, MD5 or custom compression implementation.
 
 ```console
-$ identicon 583231              # writes 583231.png (@octocat)
-$ identicon 583231 -o -  > o.png
-$ identicon 583231 --info
-md5    b295bf8043975e176de44c2617751f8b
-color  #6addc5
-grid
-.....
-.###.
-.#.#.
-##.##
-.....
+identicon 583231
+identicon --seed alice -o alice.png
+identicon --seed alice --info
+identicon --seed alice -o - > alice.png
 ```
 
-`<USER_ID>` is the **numeric** GitHub id. GitHub hashes the id, not the login; find it with
-`curl -sI https://github.com/<login>.png | grep -i '^location'` (the `/u/<id>` in the redirect).
-
-The output is identical to the file `https://github.com/identicons/<login>.png` serves: not just
-the pixels, the whole PNG byte stream.
+A numeric ID is hashed as its canonical decimal representation.
+The output is deliberately not compatible with GitHub's identicon generator.
 
 ## Library
 
 ```rust
-let icon = identicon::Identicon::from_user_id(583_231);
-std::fs::write("octocat.png", icon.to_png())?;
-let rgb = icon.render_rgb(); // 420 * 420 * 3 raw bytes
+use identicon::Identicon;
+
+let icon = Identicon::from_seed(b"alice");
+std::fs::write("alice.png", icon.to_png()?)?;
+let digest = icon.digest(); // 32 bytes
+let rgb = icon.render_rgb(); // 420 × 420 × 3 bytes
+# Ok::<(), Box<dyn std::error::Error>>(())
 ```
 
-No `unsafe` (`#![forbid(unsafe_code)]`); the only runtime dependency is `md-5`.
+The CLI and library require Rust 1.85 or later (edition 2024).
+The runtime dependencies are the official `blake3` implementation, configured
+for pure Rust builds, and `png`. This crate forbids unsafe code; dependencies
+have their own safety policies.
 
-## The algorithm (recovered black-box)
+## Visual format v1
 
-1. `digest = MD5(decimal string of the user id)`, as 32 hex digits.
-2. 5x5 grid, mirrored left/right. Hex digit `i` in `0..15` fills a cell iff it is **even**;
-   `col = 2 - i/5`, `row = i%5`, mirrored to `4 - col`.
-3. Colour: `hue = hex[25..28]/0xfff`, `sat = 0.65 - byte14/255*0.2`, `lig = 0.75 - byte15/255*0.2`,
-   HSL→RGB, `floor(x*255 + 0.5)`.
-4. 420x420 RGB8, background `#f0f0f0`, 35 px margin, 70 px pitch; every filled cell is an
-   *inclusive* rectangle (71x71 px, neighbours overlap by one line).
-5. PNG: `IHDR` + one `IDAT` + `IEND`, filter 0 on every row, **zlib level 1**. The deflate stream
-   is produced by a bit-exact safe-Rust port of zlib's level-1 compressor (`src/deflate.rs`).
+The visual format is fixed and independent of PNG compression:
 
-## Verification
+1. Derive a 32-byte digest with BLAKE3 derive-key mode, context
+   `ekkolon identicon visual identity v1`, and the input bytes as material.
+   Alternatively supply a 32-byte digest directly via `from_digest`.
+2. Each of digest bytes 0–14 encodes one row of a 15 × 15 binary grid.
+   For columns 0–7, bit c controls columns c and 14−c; bit 7 controls the
+   centre. A completely empty grid maps to a single filled centre cell.
+3. Derive one foreground colour using the low 12 bits of the big-endian
+   integer in bytes 15–16 for hue (divide by 4096), byte 17 for
+   saturation (0.65 − 0.20 × byte/255), and byte 18 for lightness
+   (0.75 − 0.20 × byte/255). Integer rational HSL-to-RGB conversion rounds
+   each channel half up. Bytes 19–31 are retained in the identity digest
+   but not used in the visual encoding.
+4. Render 420 × 420 RGB8 pixels, background #f0f0f0, 30 px margins,
+   non-overlapping 24 × 24 cells. Encode with the maintained PNG crate.
+   The RGB pixels are the compatibility contract, not the compressed bytes.
 
-| Check | Result |
-| --- | --- |
-| 579 live files from github.com (`tests/golden.tsv`, MD5 of whole files) | 0 differences |
-| CLI output vs raw GitHub files, `cmp` | 0 / 579 differ |
-| All 32 768 possible grids + 4 000 random digests vs zlib 1.3 (one-off, not in CI) | 36 768 / 36 768 byte-identical |
-| Exhaustive colour audit (268 M colours): closest rounding tie | 7e-9 (f64 pipeline cannot differ) |
-| Debug build with overflow checks, clippy pedantic `-D warnings` | clean |
-| Weekly CI drift check against the live endpoint (`scripts/drift-check.sh`) | see Actions |
+## Collision model and security
 
-## Limits (deliberate)
+The full BLAKE3 digest has 256 bits (approximately 128 bits of generic
+classical collision resistance). The visual representation is lossy.
+There are 120 independent pattern bits, or 2^120−1 nonempty shapes.
+The all-zero input maps to the centre-only shape, giving that one shape
+twice the ordinary probability. For uniform hash outputs, the probability
+that two independent shapes coincide is 2^-120 + 2^-239. The probability
+of any exact image collision is no greater than the shape-only union
+bound n(n−1)/2 × (2^-120 + 2^-239), ignoring the additional colour diversity.
+At one billion distinct seeds this is approximately 3.8 × 10^-19.
 
-* Offline: no login→id resolution (that is a GitHub server lookup).
-* `--seed <TEXT>` hashes arbitrary text with the same pipeline; GitHub itself never does that.
-* If GitHub changes the generator, the drift job fails; the golden file pins today's behaviour.
-* `src/deflate.rs` is validated for this image family (RGB scanlines of this generator), not as a
-  general-purpose zlib replacement.
-* Verified on Rust 1.75 locally; CI covers stable (Linux/macOS/Windows) and MSRV 1.74.
+This is an accidental-collision estimate, not a guarantee or a
+cryptographic authentication mechanism. An adversary can search for
+shape collisions in roughly 2^60 evaluations in the idealized model;
+perceptually similar images can be much easier to find. Never authenticate
+a person, device, key or other identity by comparing identicons. Compare
+the full authenticated identity instead. Use opaque IDs rather than
+guessable personal data; deterministic hashing does not anonymize inputs.
 
-## Exit codes
+## Development
 
-`0` success · `1` runtime/I-O error · `2` usage error. Errors go to stderr, data to stdout.
+```sh
+cargo +1.85.0 generate-lockfile
+cargo test --locked
+cargo fmt --check
+cargo clippy --all-targets --locked -- -D warnings
+```
+
+Tests cover canonical IDs, deterministic derivation, exact visual vectors,
+symmetry, nonempty shapes, rendering bounds, 100,000 sampled shapes,
+PNG round trips, writer failures and CLI behaviour.
+
+## Migration from 0.1
+
+Images and digest values change deliberately. Digest APIs now use
+32 bytes instead of 16, and PNG encoding returns a Result.
+There is no MD5 compatibility mode or live GitHub drift check.
 
 ## License
 
