@@ -121,6 +121,14 @@ pub struct IdentityHasher {
     remaining: u64,
 }
 
+impl fmt::Debug for IdentityHasher {
+    fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
+        f.debug_struct("IdentityHasher")
+            .field("remaining", &self.remaining)
+            .finish_non_exhaustive()
+    }
+}
+
 impl IdentityHasher {
     /// Start hashing a seed with a declared byte length.
     #[must_use]
@@ -129,6 +137,12 @@ impl IdentityHasher {
             state: identity_state(namespace, seed_bytes),
             remaining: seed_bytes,
         }
+    }
+
+    /// Return the number of seed bytes still required before finalization.
+    #[must_use]
+    pub const fn remaining(&self) -> u64 {
+        self.remaining
     }
 
     /// Add the next chunk of seed bytes.

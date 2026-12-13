@@ -109,3 +109,41 @@ fn png_bands_cover_images_without_a_top_margin() {
         assert_eq!(rgb, renderer.render_rgb().unwrap());
     }
 }
+
+#[test]
+fn indexed_png_preserves_pixels_at_byte_and_cell_boundaries() {
+    use identicon::{Layout, Palette, PngFormat, Symmetry, VisualConfig, VisualProfile};
+    use png::{BitDepth, ColorType, Transformations};
+
+    for (profile, edge) in [
+        (VisualProfile::AvatarV1, 15),
+        (VisualProfile::AvatarV1, 16),
+        (VisualProfile::AvatarV1, 17),
+        (VisualProfile::DenseV1, 27),
+        (VisualProfile::DenseV1, 63),
+        (VisualProfile::DenseV1, 420),
+    ] {
+        let icon = VisualConfig {
+            profile,
+            symmetry: Symmetry::None,
+            palette: Palette::DARK,
+        }
+        .derive(b"example.test", b"packed pixels");
+        let renderer = Renderer::new(&icon, Layout::for_profile(edge, profile).unwrap()).unwrap();
+        let indexed = renderer.to_png(PngFormat::Indexed1).unwrap();
+        let mut decoder = png::Decoder::new(std::io::Cursor::new(indexed));
+        decoder.set_transformations(Transformations::EXPAND);
+        let mut reader = decoder.read_info().unwrap();
+        assert_eq!(reader.info().color_type, ColorType::Indexed);
+        assert_eq!(reader.info().bit_depth, BitDepth::One);
+
+        let mut pixels = vec![0; renderer.rgb_len()];
+        let frame = reader.next_frame(&mut pixels).unwrap();
+        assert_eq!((frame.width, frame.height), (edge, edge));
+        assert_eq!(frame.color_type, ColorType::Rgb);
+        let mut expected = vec![0; renderer.rgb_len()];
+        renderer.render_rgb_into(&mut expected).unwrap();
+        assert_eq!(pixels, expected);
+        assert_eq!(renderer.render_rgb().unwrap(), expected);
+    }
+}

@@ -7,12 +7,13 @@ crate runs without `std`, an allocator, or platform services.
 ```rust
 use identicon::{Identicon, Layout, Renderer};
 
-let icon = Identicon::from_seed(b"alice");
-let renderer = Renderer::new(&icon, Layout::new(64, 2)?)?;
-let mut rgb = [0; 64 * 64 * 3];
-renderer.render_rgb_into(&mut rgb)?;
-assert_eq!(icon.identity().as_bytes().len(), 64);
-# Ok::<(), Box<dyn std::error::Error>>(())
+fn main() -> Result<(), Box<dyn std::error::Error>> {
+    let icon = Identicon::from_seed(b"alice");
+    let renderer = Renderer::new(&icon, Layout::new(64, 2)?)?;
+    let mut rgb = [0; 64 * 64 * 3];
+    renderer.render_rgb_into(&mut rgb)?;
+    Ok(())
+}
 ```
 
 Derive identities directly with `IdentityDigest::in_namespace` or
@@ -24,6 +25,27 @@ clearer cell edges. Raster layouts preserve square cells and reject
 dimensions that would erase any cell.
 Use `Pattern` for grids and rows without rendering.
 
+For a namespaced avatar with a custom palette and a layout that fits the
+grid at the requested size:
+
+```rust
+use identicon::{Layout, Palette, Renderer, Symmetry, VisualConfig, VisualProfile};
+
+fn main() -> Result<(), Box<dyn std::error::Error>> {
+    let options = VisualConfig {
+        profile: VisualProfile::DenseV1,
+        symmetry: Symmetry::Vertical,
+        palette: Palette::new(&[[250, 250, 250], [255, 215, 0]], [24; 3])?,
+    };
+    let icon = options.derive(b"example.profiles", b"alice");
+    let layout = Layout::for_profile(64, options.profile)?;
+    let renderer = Renderer::new(&icon, layout)?;
+    let mut rgb = [0; 64 * 64 * 3];
+    renderer.render_rgb_into(&mut rgb)?;
+    Ok(())
+}
+```
+
 ## Features
 
 | Feature | Adds |
@@ -31,15 +53,32 @@ Use `Pattern` for grids and rows without rendering.
 | Default | Allocation-free identities, patterns, ASCII writing, and RGB8 buffers or scanlines |
 | `alloc` | Allocating RGB8 and ASCII helpers |
 | `std` | Standard-library integration and `alloc` |
-| `png` | Streaming PNG output via `std::io::Write`, plus `std` |
+| `png` | Streaming RGB8 or one-bit indexed PNG via `std::io::Write`, plus `std` |
 | `svg` | SVG output to `core::fmt::Write`, with no allocator requirement |
-| `cli` | The offline command-line binary and `png` |
+| `cli` | The offline command-line binary, `png`, and `svg` |
 
 ```sh
 cargo install --path . --locked --features cli
 identicon --seed alice -o alice.png
 identicon 583231 --info
+identicon --seed alice --size 64 --theme dark --format png-indexed -o avatar.png
+identicon --seed alice --namespace example.profiles --profile dense --size 128 \
+  --symmetry vertical --foreground 'fafafa,ffd700' --background '181818' \
+  --format svg -o avatar.svg
 ```
+
+`--margin` sets the minimum border in pixels. The automatic margin scales
+with size and leaves enough space for every cell. `--foreground` accepts
+1, 2, 4, 8, 16, 32, or 64 unique entries. When using a custom background,
+each foreground must meet the 3:1 contrast rule. Palette sizes below 64
+use fewer colour bits. The namespace affects identity derivation.
+Profile, symmetry, palette, and output settings affect presentation.
+
+PNG defaults to RGB8. Use `--format png-indexed` or
+`Renderer::write_png_with_format` or `Renderer::to_png` with
+`PngFormat::Indexed1` for direct one-bit palette encoding with the same decoded RGB values. Consumers
+that inspect the IHDR colour type or a raw decoder buffer can continue
+to request RGB8.
 
 The crate uses Rust 1.85+ and edition 2024. The repository lockfile covers
 reproducible CLI and CI builds. Library consumers resolve dependencies

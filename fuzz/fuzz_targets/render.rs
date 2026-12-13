@@ -1,7 +1,8 @@
 #![no_main]
 
 use identicon::{
-    Identicon, IdentityDigest, Layout, Palette, Renderer, Symmetry, VisualConfig, VisualProfile,
+    Identicon, IdentityDigest, Layout, Palette, PngFormat, Renderer, Symmetry, VisualConfig,
+    VisualProfile,
 };
 use libfuzzer_sys::fuzz_target;
 
@@ -46,6 +47,7 @@ fuzz_target!(|bytes: &[u8]| {
     let end = image.len() - 1;
     assert!(renderer.render_rgb_into(&mut image[..end]).is_err());
     renderer.render_rgb_into(&mut image).unwrap();
+    assert_eq!(renderer.render_rgb().unwrap(), image);
     let y = usize::from(flags) % edge as usize;
     renderer.render_rgb_row(y, &mut scanline).unwrap();
     assert_eq!(
@@ -58,6 +60,13 @@ fuzz_target!(|bytes: &[u8]| {
         renderer.write_svg(&mut svg).unwrap();
         assert!(svg.ends_with("</svg>"));
     } else {
-        renderer.write_png(std::io::sink()).unwrap();
+        let format = if flags & 16 == 0 {
+            PngFormat::Rgb8
+        } else {
+            PngFormat::Indexed1
+        };
+        renderer
+            .write_png_with_format(std::io::sink(), format)
+            .unwrap();
     }
 });

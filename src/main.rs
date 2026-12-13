@@ -7,12 +7,12 @@ use std::io::{self, BufWriter, IsTerminal, Write};
 use std::path::Path;
 use std::process::ExitCode;
 
-use identicon::Identicon;
+use identicon::{Identicon, Layout, Palette, Renderer, VisualConfig};
 
 #[path = "cli/args.rs"]
 mod args;
 
-use args::{Args, Parsed, Source, parse};
+use args::{Args, Format, Parsed, Source, parse};
 
 const USAGE: &str = "\
 identicon - deterministic binary identicon generator (offline)
@@ -27,8 +27,17 @@ ARGS:
 
 OPTIONS:
         --seed <TEXT>    Hash arbitrary UTF-8 text instead of a numeric id
-    -o, --output <FILE>  Output path; '-' writes the PNG to stdout
-                         [default: <USER_ID>.png, or identicon.png for --seed]
+    -o, --output <FILE>  Output path; '-' writes to stdout
+                         [default: <USER_ID> or identicon, with the format extension]
+        --format <TYPE>  png (default), png-indexed, or svg
+        --profile <NAME> avatar (default) or dense
+        --symmetry <AXIS> horizontal (default), vertical, or none
+        --theme <NAME>   light (default) or dark
+        --foreground <RGB[,RGB...]> Custom foreground palette as comma-separated hex colours
+        --background <RGB> Custom background as hex
+        --namespace <TEXT> Application namespace, empty by default
+        --size <PX>      Square edge length, default 420
+        --margin <PX>    Minimum margin, scaled with size by default
         --info           Print SHA3-512 identity digest, colour and grid to stdout; writes no image
                          unless -o is also given
     -h, --help           Print this help
@@ -38,51 +47,101 @@ EXIT CODES:
     0 success, 1 runtime error (I/O), 2 usage error
 ";
 
-fn run(args: &Args) -> Result<(), String> {
-    let (icon, default_name) = match &args.source {
-        Source::Id(id) => (Identicon::from_user_id(*id), format!("{id}.png")),
-        Source::Seed(s) => (
-            Identicon::from_seed(s.as_bytes()),
-            "identicon.png".to_owned(),
-        ),
+fn prepare(args: &Args) -> Result<(Identicon, Layout), String> {
+    let options = &args.options;
+    let profile = options.profile.unwrap_or_default();
+    let theme = options.theme.unwrap_or(Palette::LIGHT);
+    let palette = match (&options.foreground, options.background) {
+        (None, None) => theme,
+        (colors, background) => Palette::new(
+            colors.as_deref().unwrap_or_else(|| theme.colors()),
+            background.unwrap_or_else(|| theme.background()),
+        )
+        .map_err(|err| err.to_string())?,
+    };
+    let config = VisualConfig {
+        profile,
+        symmetry: options.symmetry.unwrap_or_default(),
+        palette,
     };
 
+    let edge = options.edge.unwrap_or_else(|| Layout::default().edge());
+    let layout = match options.margin {
+        Some(margin) => Layout::new(edge, margin),
+        None => Layout::for_profile(edge, profile),
+    }
+    .map_err(|err| err.to_string())?;
+    let namespace = options.namespace.as_deref().unwrap_or_default().as_bytes();
+    let icon = match &args.source {
+        Source::Id(id) => config.derive(namespace, id.to_string().as_bytes()),
+        Source::Seed(seed) => config.derive(namespace, seed.as_bytes()),
+    };
+    Ok((icon, layout))
+}
+
+fn write_image(
+    renderer: &Renderer<'_>,
+    format: Format,
+    mut output: impl Write,
+) -> Result<(), String> {
+    if let Some(format) = format.png() {
+        renderer
+            .write_png_with_format(&mut output, format)
+            .map_err(|err| err.to_string())?;
+    } else {
+        let mut svg = String::new();
+        renderer
+            .write_svg(&mut svg)
+            .map_err(|err| err.to_string())?;
+        output
+            .write_all(svg.as_bytes())
+            .map_err(|err| err.to_string())?;
+    }
+    output.flush().map_err(|err| err.to_string())
+}
+
+fn run(args: &Args, icon: &Identicon, renderer: &Renderer<'_>) -> Result<(), String> {
     if args.info {
         let [r, g, b] = icon.color();
-        let text = format!(
+        write!(
+            io::stdout().lock(),
             "sha3-512 {}\ncolor  #{r:02x}{g:02x}{b:02x}\ngrid\n{}",
             icon.identity(),
             icon.grid_ascii()
-        );
-        io::stdout()
-            .write_all(text.as_bytes())
-            .map_err(|e| e.to_string())?;
+        )
+        .map_err(|err| err.to_string())?;
         if args.output.is_none() {
             return Ok(());
         }
     }
 
-    match args.output.as_deref() {
-        Some(path) if path.as_os_str() == "-" => {
-            let stdout = io::stdout();
-            if stdout.is_terminal() {
-                return Err(
-                    "refusing to write a PNG to a terminal; redirect or use -o <FILE>".into(),
-                );
-            }
-            let mut w = BufWriter::new(stdout.lock());
-            icon.write_png(&mut w).map_err(|e| e.to_string())?;
-            w.flush().map_err(|e| e.to_string())
+    let format = args.options.format.unwrap_or_default();
+    if args
+        .output
+        .as_deref()
+        .is_some_and(|path| path.as_os_str() == "-")
+    {
+        let stdout = io::stdout();
+        if format.png().is_some() && stdout.is_terminal() {
+            return Err("refusing to write a PNG to a terminal; redirect or use -o <FILE>".into());
         }
-        other => {
-            let path = other.unwrap_or_else(|| Path::new(&default_name));
-            let file = File::create(path).map_err(|e| format!("{}: {e}", path.display()))?;
-            let mut w = BufWriter::new(file);
-            icon.write_png(&mut w)
-                .map_err(|e| format!("{}: {e}", path.display()))?;
-            w.flush().map_err(|e| format!("{}: {e}", path.display()))
-        }
+        return write_image(renderer, format, BufWriter::new(stdout.lock()));
     }
+
+    let default_name;
+    let path = if let Some(path) = args.output.as_deref() {
+        path
+    } else {
+        let extension = format.extension();
+        default_name = match &args.source {
+            Source::Id(id) => format!("{id}.{extension}"),
+            Source::Seed(_) => format!("identicon.{extension}"),
+        };
+        Path::new(&default_name)
+    };
+    let file = File::create(path).map_err(|err| format!("{}: {err}", path.display()))?;
+    write_image(renderer, format, BufWriter::new(file))
+        .map_err(|err| format!("{}: {err}", path.display()))
 }
 
 fn fail(code: u8, msg: &str) -> ExitCode {
@@ -101,10 +160,20 @@ fn main() -> ExitCode {
     match parse(std::env::args_os().skip(1)) {
         Ok(Parsed::Help) => write_text(USAGE),
         Ok(Parsed::Version) => write_text(concat!("identicon ", env!("CARGO_PKG_VERSION"), "\n")),
-        Ok(Parsed::Run(args)) => match run(&args) {
-            Ok(()) => ExitCode::SUCCESS,
-            Err(err) => fail(1, &err),
-        },
+        Ok(Parsed::Run(args)) => {
+            let (icon, layout) = match prepare(&args) {
+                Ok(prepared) => prepared,
+                Err(err) => return fail(2, &err),
+            };
+            let renderer = match Renderer::new(&icon, layout) {
+                Ok(renderer) => renderer,
+                Err(err) => return fail(2, &err.to_string()),
+            };
+            match run(&args, &icon, &renderer) {
+                Ok(()) => ExitCode::SUCCESS,
+                Err(err) => fail(1, &err),
+            }
+        }
         Err(err) => fail(2, &err),
     }
 }

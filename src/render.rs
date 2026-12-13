@@ -1,6 +1,6 @@
 use core::fmt;
 
-use crate::{DEFAULT_EDGE, DEFAULT_MARGIN, IMAGE_SIZE, Identicon, MARGIN};
+use crate::{DEFAULT_EDGE, DEFAULT_MARGIN, IMAGE_SIZE, Identicon, MARGIN, VisualProfile};
 
 /// Requested square raster size and minimum margin, in pixels.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
@@ -24,16 +24,43 @@ impl Layout {
     /// if margins leave no room for an image, or if the RGB buffer length
     /// cannot be represented on this platform.
     pub fn new(edge: u32, margin: u32) -> Result<Self, LayoutError> {
-        if edge == 0 || edge > Self::MAX_EDGE || margin > (edge - 1) / 2 {
-            return Err(LayoutError(()));
+        if edge == 0 || edge > Self::MAX_EDGE {
+            return Err(LayoutError(LayoutIssue::Edge(edge)));
         }
-        let edge_len = usize::try_from(edge).map_err(|_| LayoutError(()))?;
+        if margin > (edge - 1) / 2 {
+            return Err(LayoutError(LayoutIssue::Margin { edge, margin }));
+        }
+        let edge_len = usize::try_from(edge).map_err(|_| LayoutError(LayoutIssue::BufferSize))?;
         edge_len
             .checked_mul(edge_len)
             .and_then(|pixels| pixels.checked_mul(3))
             .filter(|&bytes| isize::try_from(bytes).is_ok())
-            .ok_or(LayoutError(()))?;
+            .ok_or(LayoutError(LayoutIssue::BufferSize))?;
         Ok(Self { edge, margin })
+    }
+
+    /// Fit a V1 profile at the requested edge with proportional margins.
+    ///
+    /// The minimum margin scales from the default 30 pixels at 420 pixels.
+    /// Small sizes reduce this margin as needed to keep every cell visible.
+    ///
+    /// # Errors
+    ///
+    /// Returns an error if the requested edge is outside the supported
+    /// range or smaller than the selected grid.
+    pub fn for_profile(edge: u32, profile: VisualProfile) -> Result<Self, LayoutError> {
+        let grid =
+            u32::try_from(profile.grid()).map_err(|_| LayoutError(LayoutIssue::BufferSize))?;
+        let available = edge
+            .checked_sub(grid)
+            .ok_or(LayoutError(LayoutIssue::Grid {
+                available: edge,
+                required: profile.grid(),
+            }))?;
+        Self::new(
+            edge,
+            (edge / (DEFAULT_EDGE / DEFAULT_MARGIN)).min(available / 2),
+        )
     }
 
     /// The full image edge length in pixels.
@@ -60,11 +87,36 @@ impl Default for Layout {
 
 /// A raster size or margin cannot preserve the selected pattern.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
-pub struct LayoutError(());
+pub struct LayoutError(LayoutIssue);
+
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+enum LayoutIssue {
+    Edge(u32),
+    Margin { edge: u32, margin: u32 },
+    BufferSize,
+    Grid { available: u32, required: usize },
+}
 
 impl fmt::Display for LayoutError {
     fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
-        f.write_str("image dimensions or margin cannot fit the requested image")
+        match self.0 {
+            LayoutIssue::Edge(edge) => {
+                write!(f, "edge {edge} px must be in 1..={}", Layout::MAX_EDGE)
+            }
+            LayoutIssue::Margin { edge, margin } => {
+                write!(f, "margin {margin} px leaves no drawing area at {edge} px")
+            }
+            LayoutIssue::BufferSize => f.write_str("RGB buffer size exceeds this platform's limit"),
+            LayoutIssue::Grid {
+                available,
+                required,
+            } => {
+                write!(
+                    f,
+                    "the grid needs at least {required} px inside the margins, but only {available} px are available"
+                )
+            }
+        }
     }
 }
 
@@ -72,11 +124,22 @@ impl core::error::Error for LayoutError {}
 
 /// A row or buffer is outside the renderer's specified bounds.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
-pub struct RenderError(());
+pub struct RenderError(RenderIssue);
+
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+enum RenderIssue {
+    Row { row: usize, edge: u32 },
+    Buffer { actual: usize, expected: usize },
+}
 
 impl fmt::Display for RenderError {
     fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
-        f.write_str("row index or RGB buffer length does not match the layout")
+        match self.0 {
+            RenderIssue::Row { row, edge } => write!(f, "row {row} is outside 0..{edge}"),
+            RenderIssue::Buffer { actual, expected } => {
+                write!(f, "RGB buffer has {actual} bytes, expected {expected}")
+            }
+        }
     }
 }
 
@@ -102,11 +165,14 @@ impl<'a> Renderer<'a> {
     /// Returns an error if a cell would occupy less than one pixel.
     pub fn new(icon: &'a Identicon, layout: Layout) -> Result<Self, LayoutError> {
         let grid = icon.pattern().grid();
-        let available = (layout.edge - layout.margin * 2) as usize;
-        if available < grid {
-            return Err(LayoutError(()));
+        let available = layout.edge - layout.margin * 2;
+        if (available as usize) < grid {
+            return Err(LayoutError(LayoutIssue::Grid {
+                available,
+                required: grid,
+            }));
         }
-        Ok(Self::resolve(icon, layout.edge, available))
+        Ok(Self::resolve(icon, layout.edge, available as usize))
     }
 
     /// Resolve the default size of 420 pixels with a minimum 30-pixel margin.
@@ -151,9 +217,13 @@ impl<'a> Renderer<'a> {
     ///
     /// Returns an error without writing if the row or buffer length is invalid.
     pub fn render_rgb_row(&self, row: usize, output: &mut [u8]) -> Result<(), RenderError> {
-        if row >= self.edge as usize || output.len() != self.rgb_row_len() {
-            return Err(RenderError(()));
+        if row >= self.edge as usize {
+            return Err(RenderError(RenderIssue::Row {
+                row,
+                edge: self.edge,
+            }));
         }
+        check_buffer(output.len(), self.rgb_row_len())?;
         self.paint_row(row, output);
         Ok(())
     }
@@ -164,9 +234,7 @@ impl<'a> Renderer<'a> {
     ///
     /// Returns an error without writing if the buffer length is incorrect.
     pub fn render_rgb_into(&self, output: &mut [u8]) -> Result<(), RenderError> {
-        if output.len() != self.rgb_len() {
-            return Err(RenderError(()));
-        }
+        check_buffer(output.len(), self.rgb_len())?;
 
         self.paint_image(output);
         Ok(())
@@ -194,8 +262,31 @@ impl<'a> Renderer<'a> {
     /// Returns an error if the RGB8 buffer cannot be allocated.
     #[cfg(feature = "alloc")]
     pub fn render_rgb(&self) -> Result<alloc::vec::Vec<u8>, alloc::collections::TryReserveError> {
-        let mut output = allocate(self.rgb_len())?;
-        self.paint_image(&mut output);
+        let mut output = alloc::vec::Vec::new();
+        let length = self.rgb_len();
+        output.try_reserve_exact(length)?;
+        // One- and two-scanline bands offer little reuse. A single
+        // zero-fill keeps the short-row path cheaper.
+        if self.pitch <= 2 {
+            output.resize(length, 0);
+            self.paint_image(&mut output);
+            return Ok(output);
+        }
+
+        let stride = self.rgb_row_len();
+        for (bits, repeat) in self.bands() {
+            let start = output.len();
+            output.resize(start + stride, 0);
+            self.paint_bits(bits, &mut output[start..]);
+            // Reuse already painted rows. Each copy doubles the available band,
+            // up to the number of rows requested by the layout.
+            let mut rows = 1;
+            while rows < repeat {
+                let copies = rows.min(repeat - rows);
+                output.extend_from_within(start..start + copies * stride);
+                rows += copies;
+            }
+        }
         Ok(output)
     }
 
@@ -272,14 +363,10 @@ impl<'a> Renderer<'a> {
         let pitch = self.pitch;
         for (row, &bits) in self.icon.pattern().rows().iter().enumerate() {
             let y = self.origin + row * pitch;
-            let mut pending = bits;
-            while pending != 0 {
-                let col = pending.trailing_zeros();
-                let run = (pending >> col).trailing_ones();
-                let x = self.origin + col as usize * pitch;
-                let width = run as usize * pitch;
+            for (column, run) in foreground_runs(bits) {
+                let x = self.origin + column * pitch;
+                let width = run * pitch;
                 write!(output, "M{x} {y}h{width}v{pitch}H{x}z")?;
-                pending &= !(((1 << run) - 1) << col);
             }
         }
         output.write_str("\"/></svg>")
@@ -293,24 +380,65 @@ impl<'a> Renderer<'a> {
     /// or output writer fails.
     #[cfg(feature = "png")]
     pub fn write_png(&self, output: impl std::io::Write) -> Result<(), PngError> {
+        self.write_png_with_format(output, PngFormat::Rgb8)
+    }
+
+    /// Return a PNG using this layout and pixel encoding.
+    ///
+    /// # Errors
+    ///
+    /// Returns an error if scanline allocation or encoding fails.
+    #[cfg(feature = "png")]
+    pub fn to_png(&self, format: PngFormat) -> Result<alloc::vec::Vec<u8>, PngError> {
+        let mut output = alloc::vec::Vec::new();
+        self.write_png_with_format(&mut output, format)?;
+        Ok(output)
+    }
+
+    /// Write a streaming PNG with an explicit pixel encoding.
+    ///
+    /// Both encodings preserve the same RGB colours and raster geometry.
+    /// Indexed output packs the two palette entries into one bit per pixel.
+    ///
+    /// # Errors
+    ///
+    /// Returns an error if scanline allocation, encoding, or writing fails.
+    #[cfg(feature = "png")]
+    pub fn write_png_with_format(
+        &self,
+        output: impl std::io::Write,
+        format: PngFormat,
+    ) -> Result<(), PngError> {
         use std::io::Write;
+
         let mut encoder = png::Encoder::new(output, self.edge, self.edge);
-        encoder.set_color(png::ColorType::Rgb);
-        encoder.set_depth(png::BitDepth::Eight);
+        let [br, bg, bb] = self.icon.background();
+        let [fr, fg, fb] = self.icon.color();
+        let palette = [br, bg, bb, fr, fg, fb];
+        let stride = match format {
+            PngFormat::Rgb8 => {
+                encoder.set_color(png::ColorType::Rgb);
+                encoder.set_depth(png::BitDepth::Eight);
+                self.rgb_row_len()
+            }
+            PngFormat::Indexed1 => {
+                encoder.set_color(png::ColorType::Indexed);
+                encoder.set_depth(png::BitDepth::One);
+                encoder.set_palette(palette.as_slice());
+                (self.edge as usize).div_ceil(8)
+            }
+        };
         // A two-colour image has long runs and repeated rows.
         encoder.set_compression(png::Compression::Fast);
         encoder.set_filter(png::Filter::Up);
-        let mut row =
-            allocate(self.rgb_row_len()).map_err(|err| PngError(PngIssue::Scanline(err)))?;
+        let mut row = allocate_scanline(stride)?;
         let mut writer = encoder.write_header().map_err(PngError::encode)?;
         let mut stream = writer.stream_writer().map_err(PngError::encode)?;
-        let cells = self.icon.pattern().rows();
-        let bottom = self.edge as usize - self.origin - cells.len() * self.pitch;
-        let bands = core::iter::once((0, self.origin))
-            .chain(cells.iter().map(|&bits| (bits, self.pitch)))
-            .chain(core::iter::once((0, bottom)));
-        for (bits, repeat) in bands.filter(|&(_, repeat)| repeat != 0) {
-            self.paint_bits(bits, &mut row);
+        for (bits, repeat) in self.bands() {
+            match format {
+                PngFormat::Rgb8 => self.paint_bits(bits, &mut row),
+                PngFormat::Indexed1 => self.paint_indices(bits, &mut row),
+            }
             for _ in 0..repeat {
                 stream
                     .write_all(&row)
@@ -319,6 +447,36 @@ impl<'a> Renderer<'a> {
         }
         stream.finish().map_err(PngError::encode)?;
         writer.finish().map_err(PngError::encode)
+    }
+    #[cfg(feature = "alloc")]
+    fn bands(&self) -> impl Iterator<Item = (u32, usize)> + '_ {
+        let cells = self.icon.pattern().rows();
+        let bottom = self.edge as usize - self.origin - cells.len() * self.pitch;
+        core::iter::once((0, self.origin))
+            .chain(cells.iter().map(|&bits| (bits, self.pitch)))
+            .chain(core::iter::once((0, bottom)))
+            .filter(|&(_, repeat)| repeat != 0)
+    }
+
+    #[cfg(feature = "png")]
+    fn paint_indices(&self, bits: u32, output: &mut [u8]) {
+        output.fill(0);
+        for (column, run) in foreground_runs(bits) {
+            let start = self.origin + column * self.pitch;
+            let end = start + run * self.pitch - 1;
+            let first_byte = start / 8;
+            let last_byte = end / 8;
+            // PNG stores the leftmost pixel in the most significant bit.
+            let first_mask = u8::MAX >> (start % 8);
+            let last_mask = u8::MAX << (7 - end % 8);
+            if first_byte == last_byte {
+                output[first_byte] |= first_mask & last_mask;
+            } else {
+                output[first_byte] |= first_mask;
+                output[first_byte + 1..last_byte].fill(u8::MAX);
+                output[last_byte] |= last_mask;
+            }
+        }
     }
 }
 
@@ -330,9 +488,7 @@ impl Identicon {
     /// Returns an error on scanline allocation failure or PNG encoding failure.
     #[cfg(feature = "png")]
     pub fn to_png(&self) -> Result<alloc::vec::Vec<u8>, PngError> {
-        let mut output = alloc::vec::Vec::new();
-        self.write_png(&mut output)?;
-        Ok(output)
+        Renderer::with_default_layout(self).to_png(PngFormat::default())
     }
 
     /// Write a PNG using the default raster layout.
@@ -347,6 +503,39 @@ impl Identicon {
     }
 }
 
+#[cfg(any(feature = "svg", feature = "png"))]
+fn foreground_runs(mut bits: u32) -> impl Iterator<Item = (usize, usize)> {
+    core::iter::from_fn(move || {
+        if bits == 0 {
+            return None;
+        }
+        let column = bits.trailing_zeros();
+        let run = (bits >> column).trailing_ones();
+        bits &= !(((1 << run) - 1) << column);
+        Some((column as usize, run as usize))
+    })
+}
+
+fn check_buffer(actual: usize, expected: usize) -> Result<(), RenderError> {
+    if actual == expected {
+        Ok(())
+    } else {
+        Err(RenderError(RenderIssue::Buffer { actual, expected }))
+    }
+}
+
+/// Pixel encoding for an identicon PNG.
+#[cfg(feature = "png")]
+#[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
+#[non_exhaustive]
+pub enum PngFormat {
+    /// Three 8-bit RGB channels per pixel.
+    #[default]
+    Rgb8,
+    /// Two-entry sRGB palette with one bit per pixel.
+    Indexed1,
+}
+
 fn fill(output: &mut [u8], color: [u8; 3]) {
     let [red, green, blue] = color;
     if red == green && green == blue {
@@ -358,10 +547,12 @@ fn fill(output: &mut [u8], color: [u8; 3]) {
     }
 }
 
-#[cfg(feature = "alloc")]
-fn allocate(len: usize) -> Result<alloc::vec::Vec<u8>, alloc::collections::TryReserveError> {
+#[cfg(feature = "png")]
+fn allocate_scanline(len: usize) -> Result<alloc::vec::Vec<u8>, PngError> {
     let mut output = alloc::vec::Vec::new();
-    output.try_reserve_exact(len)?;
+    output
+        .try_reserve_exact(len)
+        .map_err(|err| PngError(PngIssue::Scanline(err)))?;
     output.resize(len, 0);
     Ok(output)
 }

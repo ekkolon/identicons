@@ -12,6 +12,11 @@
 - Add checked raster layouts, caller-owned RGB8 buffers and scanlines, SVG
   output and streaming PNG encoding.
 
+- Expose profile, symmetry, namespace, palette, theme, dimensions and output
+  format in the CLI. Add profile-aware layouts and direct configured
+  derivation to the library.
+- Add opt-in streaming one-bit indexed PNG with the same decoded V1 pixels.
+
 
 ## 0.1.0
 

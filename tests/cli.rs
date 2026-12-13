@@ -188,3 +188,95 @@ fn handles_non_utf8_paths_and_rejects_non_utf8_seeds() {
     assert_eq!(out.status.code(), Some(2));
     assert_eq!(out.stdout, [] as [u8; 0]);
 }
+
+#[test]
+fn named_configuration_matches_the_library() {
+    use identicon::{Layout, Palette, Renderer, Symmetry, VisualConfig, VisualProfile};
+
+    let output = bin()
+        .args([
+            "--seed",
+            "alice",
+            "--namespace",
+            "org.example",
+            "--format",
+            "svg",
+            "--profile",
+            "dense",
+            "--symmetry",
+            "vertical",
+            "--size",
+            "63",
+            "--foreground",
+            "#fafafa,ffff00",
+            "--background",
+            "#181818",
+            "-o",
+            "-",
+        ])
+        .output()
+        .unwrap();
+    assert!(
+        output.status.success(),
+        "{}",
+        String::from_utf8_lossy(&output.stderr)
+    );
+
+    let palette = Palette::new(&[[250; 3], [255, 255, 0]], [24; 3]).unwrap();
+    let config = VisualConfig {
+        profile: VisualProfile::DenseV1,
+        symmetry: Symmetry::Vertical,
+        palette,
+    };
+    let icon = config.derive(b"org.example", b"alice");
+    let renderer = Renderer::new(&icon, Layout::for_profile(63, config.profile).unwrap()).unwrap();
+    let mut svg = String::new();
+    renderer.write_svg(&mut svg).unwrap();
+    assert_eq!(output.stdout, svg.as_bytes());
+}
+
+#[test]
+fn indexed_png_can_be_written_to_stdout() {
+    let output = bin()
+        .args([
+            "1",
+            "--theme=dark",
+            "--size=17",
+            "--format=png-indexed",
+            "-o",
+            "-",
+        ])
+        .output()
+        .unwrap();
+    assert!(output.status.success());
+    let reader = png::Decoder::new(std::io::Cursor::new(output.stdout))
+        .read_info()
+        .unwrap();
+    assert_eq!((reader.info().width, reader.info().height), (17, 17));
+    assert_eq!(reader.info().color_type, png::ColorType::Indexed);
+    assert_eq!(reader.info().bit_depth, png::BitDepth::One);
+}
+
+#[test]
+fn invalid_options_leave_existing_output_untouched() {
+    let path = scratch("unchanged.png");
+    std::fs::write(&path, b"prior file").unwrap();
+    for options in [
+        &["--profile", "dense", "--size", "16"][..],
+        &["--size", "64", "--margin", "28"],
+        &["--foreground", "#bad"],
+        &["--foreground", "#181818", "--background", "#181818"],
+        &["--format", "jpeg"],
+        &["--size", "64", "--size", "72"],
+    ] {
+        let output = bin()
+            .arg("1")
+            .args(options)
+            .arg("-o")
+            .arg(&path)
+            .output()
+            .unwrap();
+        assert_eq!(output.status.code(), Some(2), "{options:?}");
+        assert_eq!(std::fs::read(&path).unwrap(), b"prior file");
+    }
+}

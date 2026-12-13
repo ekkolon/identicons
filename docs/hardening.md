@@ -91,14 +91,49 @@ the smaller RGB8 render showed more consistent improvements.
 A one-entry palette always selects its only colour, so visual derivation
 can skip the colour hash for that configuration.
 
-PNG allocates one 1,260-byte scanline at 420 px in addition to
-encoder-internal buffers and the encoded output if collected. Selecting
+At 420 px, PNG allocates a 1,260-byte RGB8 scanline or a 53-byte
+indexed scanline in addition to encoder buffers and any collected output. Selecting
 the encoder's fast compressor and Up filter reduces repeated-row work.
 Core identity, pattern and caller-owned RGB paths allocate no heap
 storage. On this host `IdentityDigest` is 64 bytes, `IdentityHasher`
 216 and `Identicon` 184. These are type sizes. The benchmark does not
 track process peak RSS, stack high-water marks or hardware counters.
 Ordinary CI uses correctness and dependency checks.
+
+## Performance and downstream API audit
+
+| Finding | Resolution |
+| --- | --- |
+| PNG represented two colours with three bytes per pixel. | Add an opt-in one-bit indexed stream with identical decoded RGB. Existing RGB8 methods retain their encoder settings and output format. |
+| Allocating RGB zeroed a full image and then overwrote it. | Reserve once, paint the first row in each band and append copies from the output buffer. Bands at most two rows tall use the simpler zero-filled buffer because small-image benchmarks did not consistently improve. |
+| Downstream callers had to choose a margin and repeat digest assembly when setting up a configured avatar. | Add `Layout::for_profile` and `VisualConfig::derive`. Layout, row, buffer and palette errors now identify the failing values or entry. |
+| CLI users could only produce the default visual. | Expose profile, symmetry, namespace, theme, explicit palette, dimensions and output format. Validate the final configuration before opening an output file. |
+
+A/B rendering measurements used independent release binaries pinned to one CPU
+and interleaved before–after–after–before. Allocating a 420 px RGB avatar went
+from about 7.47 µs to 5.12 µs, and the dense profile from 8.73 µs to 6.58 µs.
+A small-image regression with the first candidate motivated the short-band
+branch. PNG comparisons below use the same release binary, geometry, and
+reused output buffer. The batch includes sixteen distinct seeds.
+
+| 420 px operation | RGB8 PNG | One-bit indexed PNG |
+| --- | ---: | ---: |
+| Encode default avatar | 76.0 µs | 16.0 µs |
+| Encoded default avatar size | 19,959 B | 2,067 B |
+| Encode dense avatar | 82.9 µs | 17.0 µs |
+| Encoded dense avatar size | 27,035 B | 2,455 B |
+| Encode a batch of sixteen avatars | 1.20 ms | 0.253 ms |
+
+The decoded-pixel tests cover partial final bytes, margins and both
+profiles. File sizes vary with the seed and layout. Encoding with the
+indexed mode changes the PNG colour type. Readers that need an RGB8
+buffer can expand the palette or keep using RGB8 encoding.
+
+The audit keeps namespace, digest, palette and raster responsibilities
+separate. It introduces no dependencies. The CLI writes to its destination
+as a stream. Filesystem failures can still leave a partial output after
+writing starts. Peak process RSS and target-specific hardware counters
+were outside this benchmark.
 
 ## Visual and statistical review
 
@@ -137,6 +172,7 @@ cargo test --locked --all-features
 cargo test --release --locked --all-features
 cargo test --release --locked --test distribution -- --ignored --nocapture
 cargo bench --locked --features png,svg --bench operations
+cargo bench --locked --features png,svg --bench operations -- --render-only
 cargo run --release --locked --features png --example contact_sheet
 python3 scripts/review-palette.py
 cargo deny --locked check

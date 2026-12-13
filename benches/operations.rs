@@ -4,7 +4,7 @@ use std::{hint::black_box, time::Instant};
 
 use cshake::digest::CustomizedInit;
 use identicon::{
-    Identicon, IdentityDigest, Layout, Palette, Renderer, VisualConfig, VisualProfile,
+    Identicon, IdentityDigest, Layout, Palette, PngFormat, Renderer, VisualConfig, VisualProfile,
 };
 use sha3::{Digest, Sha3_384, Sha3_512};
 use shake::digest::{ExtendableOutput, Update, XofReader};
@@ -93,14 +93,17 @@ fn rendering() {
                 renderer.write_svg(black_box(&mut svg)).unwrap();
                 svg.len()
             });
-            measure("PNG to reusable buffer", 250, {
-                let mut png = Vec::new();
-                move || {
+            let mut png = Vec::new();
+            for format in [PngFormat::Rgb8, PngFormat::Indexed1] {
+                measure(&format!("{format:?} PNG to reused buffer"), 250, || {
                     png.clear();
-                    renderer.write_png(black_box(&mut png)).unwrap();
+                    renderer
+                        .write_png_with_format(black_box(&mut png), format)
+                        .unwrap();
                     png.len()
-                }
-            });
+                });
+                println!("{format:?} PNG file size: {} bytes", png.len());
+            }
         }
     }
 
@@ -131,6 +134,26 @@ fn rendering() {
     });
 }
 
+fn mixed_png_batch() {
+    let icons: [Identicon; 16] =
+        core::array::from_fn(|index| Identicon::from_seed(&(index as u64).to_le_bytes()));
+    let renderers = icons.each_ref().map(Renderer::with_default_layout);
+    let mut buffer = Vec::new();
+    for format in [PngFormat::Rgb8, PngFormat::Indexed1] {
+        measure(&format!("{format:?} PNG 420 batch of 16"), 40, || {
+            let mut size = 0;
+            for renderer in &renderers {
+                buffer.clear();
+                renderer
+                    .write_png_with_format(black_box(&mut buffer), format)
+                    .unwrap();
+                size += buffer.len();
+            }
+            size
+        });
+    }
+}
+
 fn main() {
     println!("Median wall time and min/max of five samples; 100 warmup operations.");
     println!(
@@ -139,6 +162,9 @@ fn main() {
         std::mem::size_of::<Identicon>(),
         std::mem::size_of::<identicon::IdentityHasher>()
     );
-    hash_comparison();
+    if !std::env::args_os().any(|arg| arg == "--render-only") {
+        hash_comparison();
+    }
     rendering();
+    mixed_png_batch();
 }

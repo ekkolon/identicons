@@ -72,7 +72,10 @@ layout has pitch ≥1, and raster and native-size SVG contain every cell.
 With a fixed layout and palette, sampling the interior of each cell
 recovers its bit, and any filled cell identifies the palette entry.
 Thus the unscaled RGB mapping is injective over pattern/colour pairs.
-PNG compression byte streams may vary by encoder version. Cropping,
+PNG compression byte streams may vary by encoder version. An indexed
+PNG uses a one-bit image with background at palette index 0 and
+foreground at palette index 1. Its decoded RGB pixels follow the
+same format v1 mapping. Cropping,
 downsizing, display colour transforms, lossy compression and comparisons
 under a different layout or palette are outside this bound.
 

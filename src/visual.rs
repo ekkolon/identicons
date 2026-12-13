@@ -83,13 +83,13 @@ impl<'a> Palette<'a> {
         let background_luminance = luminance(background);
         for (index, &color) in colors.iter().enumerate() {
             if colors[..index].contains(&color) {
-                return Err(PaletteError(PaletteIssue::Duplicate));
+                return Err(PaletteError(PaletteIssue::Duplicate(index + 1)));
             }
             let foreground_luminance = luminance(color);
             if foreground_luminance.max(background_luminance)
                 < 3 * foreground_luminance.min(background_luminance)
             {
-                return Err(PaletteError(PaletteIssue::Contrast));
+                return Err(PaletteError(PaletteIssue::Contrast(index + 1)));
             }
         }
         Ok(Self { colors, background })
@@ -116,8 +116,8 @@ fn luminance(rgb: [u8; 3]) -> u64 {
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 enum PaletteIssue {
     Length,
-    Duplicate,
-    Contrast,
+    Duplicate(usize),
+    Contrast(usize),
 }
 
 /// A palette violates the length, uniqueness or contrast contract.
@@ -126,11 +126,21 @@ pub struct PaletteError(PaletteIssue);
 
 impl fmt::Display for PaletteError {
     fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
-        f.write_str(match self.0 {
-            PaletteIssue::Length => "palette length must be a power of two from 1 through 64",
-            PaletteIssue::Duplicate => "palette contains a repeated foreground",
-            PaletteIssue::Contrast => "foreground contrast against the background is below 3:1",
-        })
+        match self.0 {
+            PaletteIssue::Length => {
+                f.write_str("palette length must be a power of two from 1 through 64")
+            }
+            PaletteIssue::Duplicate(entry) => {
+                write!(
+                    f,
+                    "foreground entry {entry} duplicates an earlier palette entry"
+                )
+            }
+            PaletteIssue::Contrast(entry) => write!(
+                f,
+                "foreground entry {entry} has contrast below 3:1 against the background"
+            ),
+        }
     }
 }
 
@@ -158,6 +168,15 @@ impl Default for VisualConfig<'_> {
 }
 
 impl VisualConfig<'_> {
+    /// Derive an identity and its visual using this configuration.
+    ///
+    /// Pass an empty namespace to use the same identity domain as
+    /// [`Identicon::from_seed`].
+    #[must_use]
+    pub fn derive(self, namespace: &[u8], seed: &[u8]) -> Identicon {
+        Identicon::with_config(IdentityDigest::in_namespace(namespace, seed), self)
+    }
+
     /// Return the independent pattern and colour capacity before blank remapping.
     #[must_use]
     pub const fn capacity(self) -> VisualCapacity {

@@ -26,11 +26,11 @@ mod visual;
 
 #[doc(inline)]
 pub use identity::{IdentityDigest, IdentityHasher, ParseIdentityError, SeedLengthError};
-#[cfg(feature = "png")]
-#[doc(inline)]
-pub use render::PngError;
 #[doc(inline)]
 pub use render::{Layout, LayoutError, RenderError, Renderer};
+#[cfg(feature = "png")]
+#[doc(inline)]
+pub use render::{PngError, PngFormat};
 #[doc(inline)]
 pub use visual::{
     Identicon, Palette, PaletteError, Pattern, Symmetry, VisualCapacity, VisualConfig,

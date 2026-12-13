@@ -68,9 +68,12 @@ fn invalid_inputs_and_recoverable_update_error() {
     }
     assert!(IdentityHasher::new(b"", 1).finalize().is_err());
     let mut hasher = IdentityHasher::new(b"", 3);
+    assert_eq!(hasher.remaining(), 3);
     hasher.update(b"a").unwrap();
     assert!(hasher.update(b"bcd").is_err());
+    assert_eq!(hasher.remaining(), 2);
     hasher.update(b"bc").unwrap();
+    assert_eq!(hasher.remaining(), 0);
     assert_eq!(hasher.finalize(), Ok(IdentityDigest::from_seed(b"abc")));
 }
 
