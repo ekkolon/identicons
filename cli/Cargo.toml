@@ -1,0 +1,30 @@
+[package]
+name = "identicons-cli"
+version = "0.2.0"
+edition = "2024"
+rust-version = "1.85"
+description = "Generate deterministic identicons from numeric IDs, text, or files"
+license = "MIT"
+readme = "README.md"
+keywords = ["identicon", "avatar", "png", "svg", "cli"]
+categories = ["command-line-utilities", "multimedia::images"]
+repository = "https://github.com/ekkolon/identicon"
+
+[[bin]]
+name = "identicon"
+path = "src/main.rs"
+
+[dependencies]
+clap = { version = "4.6.10", default-features = false, features = ["std", "derive", "help", "usage", "error-context", "suggestions"] }
+identicons = { version = "0.2.0", path = "..", default-features = false, features = ["png", "svg"] }
+tempfile = { version = "3.27", default-features = false, features = ["getrandom"] }
+
+[dev-dependencies]
+png = { version = "0.18", default-features = false }
+
+[lints.rust]
+unsafe_code = "forbid"
+missing_docs = "warn"
+
+[lints.clippy]
+pedantic = { level = "warn", priority = -1 }

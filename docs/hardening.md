@@ -37,7 +37,9 @@ Sources include [FIPS 202](https://doi.org/10.6028/NIST.FIPS.202),
 The native x86_64 core has eight direct and transitive dependency packages.
 Other targets can add platform-specific CPU feature detection. The
 core has no host tools or allocation feature in its dependency graph.
-The all-features and development graphs add the following groups.
+The library all-features and workspace development graphs add the following groups.
+The CLI is a separate `identicons-cli` package with Clap and tempfile;
+these are not part of the library dependency graph.
 
 | Group | Reviewed packages and role |
 | --- | --- |
@@ -194,13 +196,13 @@ analytical pair probabilities.
 ## Reproducing qualification
 
 ```sh
-cargo test --locked --all-features
-cargo test --release --locked --all-features
-cargo test --release --locked --test distribution -- --ignored --nocapture
-cargo bench --locked --features png,svg --bench operations
-cargo bench --locked --features png,svg --bench operations -- --render-only
-cargo bench --locked --features png,svg --bench operations -- --compression-only
-cargo run --release --locked --features png --example contact_sheet
+cargo test --workspace --locked --all-features
+cargo test --workspace --release --locked --all-features
+cargo test -p identicons --release --locked --test distribution -- --ignored --nocapture
+cargo bench -p identicons --locked --features png,svg --bench operations
+cargo bench -p identicons --locked --features png,svg --bench operations -- --render-only
+cargo bench -p identicons --locked --features png,svg --bench operations -- --compression-only
+cargo run -p identicons --release --locked --features png --example contact_sheet
 python3 scripts/review-palette.py
 cargo deny --locked check
 cargo +nightly-2026-12-13 fuzz run identity -- -seed=4711 -runs=25000 -max_len=1024
@@ -216,6 +218,9 @@ bounds. The regular and extended workflow files provide the exact
 target and toolchain matrix.
 
 ## Release status
+
+Publish `identicons` first, then `identicons-cli`. Both packages use the
+same repository; the installed executable is `identicon`.
 
 The unreleased V1 formats use the `identicons` domain prefix. Earlier
 pre-release fixtures are superseded; no compatibility mode is provided.

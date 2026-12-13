@@ -1,15 +1,20 @@
+[workspace]
+members = ["cli"]
+exclude = ["fuzz"]
+resolver = "3"
+
 [package]
 name = "identicons"
 version = "0.2.0"
 edition = "2024"
 rust-version = "1.85"
-description = "Deterministic, GitHub-inspired binary identicons (library + CLI)"
+description = "Deterministic, GitHub-inspired binary identicons"
 license = "MIT"
 readme = "README.md"
-keywords = ["github", "identicon", "avatar", "png", "cli"]
-categories = ["command-line-utilities", "multimedia::images"]
+keywords = ["github", "identicon", "avatar", "png"]
+categories = ["multimedia::images", "no-std"]
 repository = "https://github.com/ekkolon/identicon"
-exclude = [".github/", "fuzz/", "deny.toml"]
+exclude = [".github/", "fuzz/", "cli/", "deny.toml"]
 
 [package.metadata.docs.rs]
 all-features = true
@@ -18,24 +23,16 @@ all-features = true
 name = "identicons"
 path = "src/lib.rs"
 
-[[bin]]
-name = "identicons"
-path = "src/main.rs"
-required-features = ["cli"]
-
 [features]
 default = []
 alloc = []
 std = ["alloc"]
 png = ["std", "dep:png"]
 svg = []
-cli = ["png", "svg", "dep:tempfile"]
 
 [dependencies]
 png = { version = "0.18", default-features = false, optional = true }
 sha3 = { version = "0.12", default-features = false }
-
-tempfile = { version = "3.27", optional = true, default-features = false, features = ["getrandom"] }
 
 [dev-dependencies]
 cshake = { version = "0.2", default-features = false }

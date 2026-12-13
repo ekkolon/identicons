@@ -79,7 +79,6 @@ caller-owned buffers.
 | `std` | Standard library support, including `alloc` |
 | `png` | Streaming RGB8 and one-bit indexed PNG, including `std` |
 | `svg` | Streaming SVG to `core::fmt::Write` without heap allocation |
-| `cli` | The command-line tool, including `png` and `svg` |
 
 RGB8 is the default PNG encoding. Use `PngFormat::Indexed1` with
 `Renderer::to_png` to pack the two colours into one bit per pixel.
@@ -89,15 +88,16 @@ choose between fast and compact compression.
 
 ## Command line
 
-Install the command-line tool from crates.io:
+The [command-line tool](cli/README.md) is a separate crate, `identicons-cli`,
+which installs the `identicon` executable.
 
 ```sh
-cargo install identicons --locked --features cli
+cargo install identicons-cli --locked
 
-identicons --seed alice -o alice.png
-identicons --seed-file image.dat --namespace example.assets --size 128 \
+identicon --seed alice -o alice.png
+identicon --seed-file image.dat --namespace example.assets --size 128 \
   --format png-indexed --compression compact -o avatar.png
-identicons --help
+identicon --help
 ```
 
 Use a numeric ID, `--seed` for UTF-8 text, or `--seed-file` for bytes
@@ -122,9 +122,9 @@ input should stay private. [Security policy](SECURITY.md)
 ## Development
 
 ```sh
-cargo test --locked --all-features
-cargo test --locked --no-default-features
-cargo bench --locked --features png,svg --bench operations
+cargo test --workspace --locked --all-features
+cargo test -p identicons --locked --no-default-features
+cargo bench -p identicons --locked --features png,svg --bench operations
 ```
 
 See the [changelog](CHANGELOG.md) for changes and the

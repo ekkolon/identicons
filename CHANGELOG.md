@@ -2,6 +2,9 @@
 
 ## Unreleased
 
+- Separate the `identicons` library from the Clap-based `identicons-cli`
+  package. The executable is `identicon`; CLI dependencies are not library features.
+
 - Derive a versioned SHA3-512 identity with explicit namespace and streaming
   support. Default avatars use visual V1. Identity and visual derivation
   use the `identicons` domain prefix.

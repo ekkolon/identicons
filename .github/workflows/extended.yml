@@ -16,7 +16,7 @@ jobs:
         env: { GIT_DEFAULT_HASH: sha256 }
       - uses: dtolnay/rust-toolchain@d915a31d3cb64096b97269d1c7dd6373c82e7d31
         with: { toolchain: stable }
-      - run: cargo test --release --locked --test distribution -- --ignored --nocapture
+      - run: cargo test -p identicons --release --locked --test distribution -- --ignored --nocapture
 
   miri:
     runs-on: ubuntu-latest
@@ -26,8 +26,8 @@ jobs:
         env: { GIT_DEFAULT_HASH: sha256 }
       - uses: dtolnay/rust-toolchain@d915a31d3cb64096b97269d1c7dd6373c82e7d31
         with: { toolchain: nightly-2026-12-13, components: "miri, rust-src" }
-      - run: cargo miri test --locked --test identity invalid_inputs_and_recoverable_update_error
-      - run: cargo miri test --locked --test visual checks_bounds_before_writing
+      - run: cargo miri test -p identicons --locked --test identity invalid_inputs_and_recoverable_update_error
+      - run: cargo miri test -p identicons --locked --test visual checks_bounds_before_writing
 
   fuzz:
     runs-on: ubuntu-latest

@@ -4,7 +4,7 @@ use std::ffi::OsString;
 
 use libfuzzer_sys::fuzz_target;
 
-#[path = "../../src/cli/args.rs"]
+#[path = "../../cli/src/args.rs"]
 mod args;
 
 #[cfg(unix)]

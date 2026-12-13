@@ -1,7 +1,5 @@
 //! End-to-end tests of the compiled binary.
 
-#![cfg(feature = "cli")]
-
 use std::io::Read;
 use std::path::PathBuf;
 use std::process::{Command, Stdio};
@@ -9,11 +7,11 @@ use std::process::{Command, Stdio};
 use identicons::Identicon;
 
 fn bin() -> Command {
-    Command::new(env!("CARGO_BIN_EXE_identicons"))
+    Command::new(env!("CARGO_BIN_EXE_identicon"))
 }
 
 fn scratch(name: &str) -> PathBuf {
-    let dir = std::env::temp_dir().join(format!("identicons-test-{}", std::process::id()));
+    let dir = std::env::temp_dir().join(format!("identicon-test-{}", std::process::id()));
     std::fs::create_dir_all(&dir).unwrap();
     dir.join(name)
 }
@@ -115,7 +113,7 @@ fn usage_errors_exit_2_and_print_to_stderr_only() {
         assert_eq!(out.status.code(), Some(2), "{args:?}");
         assert!(out.stdout.is_empty(), "{args:?} must not write to stdout");
         assert!(
-            String::from_utf8_lossy(&out.stderr).starts_with("identicons: "),
+            String::from_utf8_lossy(&out.stderr).starts_with("error: "),
             "{args:?}"
         );
     }
@@ -124,7 +122,7 @@ fn usage_errors_exit_2_and_print_to_stderr_only() {
 #[test]
 fn io_errors_exit_1() {
     let out = bin()
-        .args(["1", "-o", "/nonexistent-dir-identicons/x.png"])
+        .args(["1", "-o", "/nonexistent-dir-identicon/x.png"])
         .output()
         .unwrap();
     assert_eq!(out.status.code(), Some(1));
@@ -134,11 +132,11 @@ fn io_errors_exit_1() {
 #[test]
 fn help_and_version() {
     let h = bin().arg("--help").output().unwrap();
-    assert!(h.status.success() && String::from_utf8_lossy(&h.stdout).contains("USAGE"));
+    assert!(h.status.success() && String::from_utf8_lossy(&h.stdout).contains("Usage:"));
     let v = bin().arg("-V").output().unwrap();
     assert_eq!(
         String::from_utf8_lossy(&v.stdout),
-        concat!("identicons ", env!("CARGO_PKG_VERSION"), "\n")
+        concat!("identicon ", env!("CARGO_PKG_VERSION"), "\n")
     );
 }
 
@@ -351,4 +349,33 @@ fn direct_output_is_explicit_for_symlinks() {
         std::fs::read(&target).unwrap(),
         Identicon::from_user_id(1).to_png().unwrap()
     );
+}
+
+#[test]
+fn text_seed_uses_singular_default_filename() {
+    let dir = tempfile::tempdir().unwrap();
+    let status = bin()
+        .args(["--seed", "alice"])
+        .current_dir(dir.path())
+        .status()
+        .unwrap();
+    assert!(status.success());
+    assert_eq!(
+        std::fs::read(dir.path().join("identicon.png")).unwrap(),
+        Identicon::from_seed(b"alice").to_png().unwrap()
+    );
+}
+
+#[test]
+fn source_conflicts_and_stdout_conflicts_are_usage_errors() {
+    for args in [
+        &["--seed", "alice", "--seed-file", "seed.dat"][..],
+        &["1", "--seed-file", "seed.dat"],
+        &["1", "--in-place", "-o", "-"],
+        &["1", "--info", "--info"],
+    ] {
+        let output = bin().args(args).output().unwrap();
+        assert_eq!(output.status.code(), Some(2), "{args:?}");
+        assert!(output.stdout.is_empty(), "{args:?}");
+    }
 }
