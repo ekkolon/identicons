@@ -33,7 +33,7 @@ def oklch_to_linear_rgb(lightness, chroma, hue):
 def generate(background_byte):
     background = linear(background_byte / 255)
     palette = []
-    for contrast in (3.3, 4.0):
+    for contrast in ((3.3, 4.0) if background_byte == 240 else (3.4, 4.0)):
         target = ((background + 0.05) / contrast if background_byte == 240
                   else (background + 0.05) * contrast) - 0.05
         for i in range(32):

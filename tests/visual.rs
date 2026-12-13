@@ -158,3 +158,64 @@ fn palettes_and_identity_equality() {
         );
     }
 }
+
+#[cfg(feature = "svg")]
+#[test]
+fn svg_paths_match_raster_and_propagate_writer_error() {
+    use core::fmt;
+
+    struct Reject;
+    impl fmt::Write for Reject {
+        fn write_str(&mut self, _: &str) -> fmt::Result {
+            Err(fmt::Error)
+        }
+    }
+
+    let icon = Identicon::from_seed(b"alice");
+    let edge = 49;
+    let renderer = Renderer::new(&icon, Layout::new(edge, 2).unwrap()).unwrap();
+    let mut svg = String::new();
+    renderer.write_svg(&mut svg).unwrap();
+    assert!(renderer.write_svg(&mut Reject).is_err());
+    let [_, shape_and_end] = svg
+        .split(" d=\"")
+        .skip(1)
+        .collect::<Vec<_>>()
+        .try_into()
+        .unwrap();
+    let (shape, suffix) = shape_and_end.split_once('"').unwrap();
+    assert_eq!(suffix, "/></svg>");
+
+    let mut rasterized = icon.background().repeat(edge as usize * edge as usize);
+    for command in shape.split('M').skip(1) {
+        let fields = command
+            .split([' ', 'h', 'v', 'H', 'z'])
+            .filter(|field| !field.is_empty())
+            .map(|field| field.parse::<usize>().unwrap())
+            .collect::<Vec<_>>();
+        let [x, y, width, height, x_again] = fields.try_into().unwrap();
+        assert_eq!(x, x_again);
+        for row in y..y + height {
+            for col in x..x + width {
+                let start = (row * edge as usize + col) * 3;
+                rasterized[start..start + 3].copy_from_slice(&icon.color());
+            }
+        }
+    }
+    let mut expected = vec![0; renderer.rgb_len()];
+    renderer.render_rgb_into(&mut expected).unwrap();
+    assert_eq!(rasterized, expected);
+}
+
+#[cfg(feature = "legacy-v1")]
+#[test]
+fn legacy_pixels_match_the_pre_migration_branch() {
+    let ids = [0, 1, 2, 23];
+    let vectors = include_str!("visual-v1.hex");
+    assert_eq!(vectors.lines().count(), ids.len());
+    for (id, expected) in ids.into_iter().zip(vectors.lines()) {
+        let pixels = identicon::legacy_v1::Identicon::from_user_id(id).render_rgb();
+        let digest = IdentityDigest::from_bytes(Sha3_512::digest(pixels).into());
+        assert_eq!(digest.to_hex(), expected.as_bytes());
+    }
+}

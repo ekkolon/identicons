@@ -286,9 +286,9 @@ impl<'a> Renderer<'a> {
         let mut encoder = png::Encoder::new(output, self.edge, self.edge);
         encoder.set_color(png::ColorType::Rgb);
         encoder.set_depth(png::BitDepth::Eight);
-        // Repeated rows dominate normal avatar layouts. Sub filtering avoids
-        // evaluating candidates for them while retaining horizontal runs.
-        encoder.set_filter(png::Filter::Sub);
+        // A two-colour image has long runs and repeated rows.
+        encoder.set_compression(png::Compression::Fast);
+        encoder.set_filter(png::Filter::Up);
         let mut row =
             allocate(self.rgb_row_len()).map_err(|err| PngError(PngIssue::Scanline(err)))?;
         let mut writer = encoder.write_header().map_err(PngError::encode)?;

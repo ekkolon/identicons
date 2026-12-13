@@ -57,3 +57,37 @@ fn writer_failure_is_propagated() {
             .is_err()
     );
 }
+
+#[test]
+fn odd_layout_and_late_io_failure() {
+    struct Limited(usize);
+    impl std::io::Write for Limited {
+        fn write(&mut self, bytes: &[u8]) -> std::io::Result<usize> {
+            if self.0 == 0 {
+                return Err(std::io::Error::other("injected late PNG write failure"));
+            }
+            let written = bytes.len().min(self.0);
+            self.0 -= written;
+            Ok(written)
+        }
+
+        fn flush(&mut self) -> std::io::Result<()> {
+            Ok(())
+        }
+    }
+
+    let icon = Identicon::from_seed(b"odd-layout");
+    let renderer = Renderer::new(&icon, identicon::Layout::new(73, 4).unwrap()).unwrap();
+    let mut png = Vec::new();
+    renderer.write_png(&mut png).unwrap();
+    let mut reader = png::Decoder::new(std::io::Cursor::new(&png))
+        .read_info()
+        .unwrap();
+    let mut rgb = vec![0; renderer.rgb_len()];
+    let info = reader.next_frame(&mut rgb).unwrap();
+    assert_eq!((info.width, info.height), (73, 73));
+    assert_eq!(rgb, renderer.render_rgb().unwrap());
+    assert!(png.windows(4).any(|chunk| chunk == b"IEND"));
+
+    assert!(renderer.write_png(Limited(png.len() - 3)).is_err());
+}

@@ -203,7 +203,7 @@ impl Pattern {
     }
 
     /// Iterate over the rows from top to bottom and cells from left to right.
-    #[must_use]
+    #[must_use = "cell values are produced by iterating"]
     pub fn cells(&self) -> impl ExactSizeIterator<Item = bool> + '_ {
         let grid = self.grid();
         (0..grid * grid).map(move |cell| self.is_filled(cell / grid, cell % grid))

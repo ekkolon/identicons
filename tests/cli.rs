@@ -141,3 +141,48 @@ fn help_and_version() {
         concat!("identicon ", env!("CARGO_PKG_VERSION"), "\n")
     );
 }
+
+#[test]
+fn rejects_duplicate_flags_and_unexpected_inline_values() {
+    for args in [
+        &["--info=true", "1"][..],
+        &["--help=true"],
+        &["--seed=x", "--seed=y"],
+        &["1", "-o", "a", "--output=b"],
+        &["18446744073709551616"],
+    ] {
+        assert_eq!(
+            bin().args(args).output().unwrap().status.code(),
+            Some(2),
+            "{args:?}"
+        );
+    }
+    assert!(
+        bin()
+            .args(["18446744073709551615", "--info"])
+            .output()
+            .unwrap()
+            .status
+            .success()
+    );
+}
+
+#[cfg(unix)]
+#[test]
+fn handles_non_utf8_paths_and_rejects_non_utf8_seeds() {
+    use std::{ffi::OsString, os::unix::ffi::OsStringExt};
+    let filename = OsString::from_vec(b"invalid-\xff.png".to_vec());
+    let file = scratch("binary-path").with_file_name(&filename);
+    assert!(
+        bin()
+            .args(["1", "-o"])
+            .arg(&file)
+            .status()
+            .unwrap()
+            .success()
+    );
+    assert!(std::fs::remove_file(file).is_ok());
+    let out = bin().arg("--seed").arg(filename).output().unwrap();
+    assert_eq!(out.status.code(), Some(2));
+    assert_eq!(out.stdout, [] as [u8; 0]);
+}

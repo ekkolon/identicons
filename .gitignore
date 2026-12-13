@@ -1,3 +1,7 @@
 target/
 *.png
 !tests/**/*.png
+
+fuzz/artifacts/
+fuzz/corpus/
+fuzz/coverage/

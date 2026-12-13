@@ -1,0 +1,46 @@
+name: extended qualification
+on:
+  workflow_dispatch:
+  schedule:
+    - cron: "31 3 * * 1"
+
+permissions:
+  contents: read
+
+jobs:
+  distribution:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@9f698171ed81b15d1823a05fc7211befd50c8ae0 # v6.0.3
+        with: { persist-credentials: false }
+        env: { GIT_DEFAULT_HASH: sha256 }
+      - uses: dtolnay/rust-toolchain@d915a31d3cb64096b97269d1c7dd6373c82e7d31
+        with: { toolchain: stable }
+      - run: cargo test --release --locked --test distribution -- --ignored --nocapture
+
+  miri:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@9f698171ed81b15d1823a05fc7211befd50c8ae0 # v6.0.3
+        with: { persist-credentials: false }
+        env: { GIT_DEFAULT_HASH: sha256 }
+      - uses: dtolnay/rust-toolchain@d915a31d3cb64096b97269d1c7dd6373c82e7d31
+        with: { toolchain: nightly-2026-12-13, components: "miri, rust-src" }
+      - run: cargo miri test --locked --test identity invalid_inputs_and_recoverable_update_error
+      - run: cargo miri test --locked --test visual checks_bounds_before_writing
+
+  fuzz:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@9f698171ed81b15d1823a05fc7211befd50c8ae0 # v6.0.3
+        with: { persist-credentials: false }
+        env: { GIT_DEFAULT_HASH: sha256 }
+      - uses: dtolnay/rust-toolchain@d915a31d3cb64096b97269d1c7dd6373c82e7d31
+        with: { toolchain: nightly-2026-12-13 }
+      - run: cargo install cargo-fuzz --version 0.13.2 --locked
+      - run: cargo fetch --locked --manifest-path fuzz/Cargo.toml
+      - run: |
+          for target in identity render cli; do
+            cargo fuzz run "$target" -- -max_total_time=90 -max_len=4096 || exit
+          done
+      - run: git diff --exit-code -- fuzz/Cargo.lock
