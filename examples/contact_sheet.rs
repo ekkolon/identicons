@@ -2,7 +2,7 @@
 
 use std::{env, fs, io::BufWriter, path::PathBuf};
 
-use identicon::{
+use identicons::{
     Identicon, IdentityDigest, Layout, Palette, Renderer, VisualConfig, VisualProfile,
 };
 

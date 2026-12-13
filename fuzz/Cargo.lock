@@ -121,7 +121,7 @@ dependencies = [
 ]
 
 [[package]]
-name = "identicon"
+name = "identicons"
 version = "0.2.0"
 dependencies = [
  "png",
@@ -129,10 +129,10 @@ dependencies = [
 ]
 
 [[package]]
-name = "identicon-fuzz"
+name = "identicons-fuzz"
 version = "0.0.0"
 dependencies = [
- "identicon",
+ "identicons",
  "libfuzzer-sys",
 ]
 

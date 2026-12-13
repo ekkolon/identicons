@@ -1,6 +1,6 @@
 #![no_main]
 
-use identicon::{IdentityDigest, IdentityHasher};
+use identicons::{IdentityDigest, IdentityHasher};
 use libfuzzer_sys::fuzz_target;
 
 fuzz_target!(|bytes: &[u8]| {

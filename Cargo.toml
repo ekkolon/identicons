@@ -1,5 +1,5 @@
 [package]
-name = "identicon"
+name = "identicons"
 version = "0.2.0"
 edition = "2024"
 rust-version = "1.85"
@@ -15,11 +15,11 @@ exclude = [".github/", "fuzz/", "deny.toml"]
 all-features = true
 
 [lib]
-name = "identicon"
+name = "identicons"
 path = "src/lib.rs"
 
 [[bin]]
-name = "identicon"
+name = "identicons"
 path = "src/main.rs"
 required-features = ["cli"]
 

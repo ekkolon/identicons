@@ -1,6 +1,6 @@
 #![no_main]
 
-use identicon::{
+use identicons::{
     Identicon, IdentityDigest, Layout, Palette, PngFormat, Renderer, Symmetry, VisualConfig,
     VisualProfile,
 };

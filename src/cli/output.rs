@@ -27,7 +27,7 @@ pub(super) fn write_file(
         .filter(|dir| !dir.as_os_str().is_empty())
         .unwrap_or_else(|| Path::new("."));
     let mut builder = tempfile::Builder::new();
-    builder.prefix(".identicon-");
+    builder.prefix(".identicons-");
     #[cfg(unix)]
     {
         use std::os::unix::fs::PermissionsExt;

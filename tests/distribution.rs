@@ -2,7 +2,7 @@
 
 use std::collections::{HashSet, VecDeque};
 
-use identicon::{Identicon, IdentityDigest, Palette, Pattern, VisualConfig, VisualProfile};
+use identicons::{Identicon, IdentityDigest, Palette, Pattern, VisualConfig, VisualProfile};
 
 const SAMPLES: u32 = 50_000;
 const WINDOW: usize = 64;

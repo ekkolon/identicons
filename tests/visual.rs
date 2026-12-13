@@ -1,6 +1,6 @@
 //! Frozen visual format and rendering invariants.
 
-use identicon::{
+use identicons::{
     Identicon, IdentityDigest, Layout, Palette, Renderer, Symmetry, VisualConfig, VisualProfile,
 };
 use sha3::{Digest, Sha3_512};

@@ -6,14 +6,14 @@ use std::io::Read;
 use std::path::PathBuf;
 use std::process::{Command, Stdio};
 
-use identicon::Identicon;
+use identicons::Identicon;
 
 fn bin() -> Command {
-    Command::new(env!("CARGO_BIN_EXE_identicon"))
+    Command::new(env!("CARGO_BIN_EXE_identicons"))
 }
 
 fn scratch(name: &str) -> PathBuf {
-    let dir = std::env::temp_dir().join(format!("identicon-test-{}", std::process::id()));
+    let dir = std::env::temp_dir().join(format!("identicons-test-{}", std::process::id()));
     std::fs::create_dir_all(&dir).unwrap();
     dir.join(name)
 }
@@ -115,7 +115,7 @@ fn usage_errors_exit_2_and_print_to_stderr_only() {
         assert_eq!(out.status.code(), Some(2), "{args:?}");
         assert!(out.stdout.is_empty(), "{args:?} must not write to stdout");
         assert!(
-            String::from_utf8_lossy(&out.stderr).starts_with("identicon: "),
+            String::from_utf8_lossy(&out.stderr).starts_with("identicons: "),
             "{args:?}"
         );
     }
@@ -124,7 +124,7 @@ fn usage_errors_exit_2_and_print_to_stderr_only() {
 #[test]
 fn io_errors_exit_1() {
     let out = bin()
-        .args(["1", "-o", "/nonexistent-dir-identicon/x.png"])
+        .args(["1", "-o", "/nonexistent-dir-identicons/x.png"])
         .output()
         .unwrap();
     assert_eq!(out.status.code(), Some(1));
@@ -138,7 +138,7 @@ fn help_and_version() {
     let v = bin().arg("-V").output().unwrap();
     assert_eq!(
         String::from_utf8_lossy(&v.stdout),
-        concat!("identicon ", env!("CARGO_PKG_VERSION"), "\n")
+        concat!("identicons ", env!("CARGO_PKG_VERSION"), "\n")
     );
 }
 
@@ -191,7 +191,7 @@ fn handles_non_utf8_paths_and_rejects_non_utf8_seeds() {
 
 #[test]
 fn named_configuration_matches_the_library() {
-    use identicon::{Layout, Palette, Renderer, Symmetry, VisualConfig, VisualProfile};
+    use identicons::{Layout, Palette, Renderer, Symmetry, VisualConfig, VisualProfile};
 
     let output = bin()
         .args([
@@ -293,7 +293,7 @@ fn seed_file_hashes_exact_binary_contents_with_namespace() {
         .output()
         .unwrap();
     assert!(output.status.success());
-    let identity = identicon::IdentityDigest::in_namespace(b"org.example", &seed);
+    let identity = identicons::IdentityDigest::in_namespace(b"org.example", &seed);
     assert!(
         String::from_utf8(output.stdout)
             .unwrap()

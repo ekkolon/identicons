@@ -1,6 +1,6 @@
 //! Independent primitive and framed identity vectors.
 
-use identicon::{IdentityDigest, IdentityHasher};
+use identicons::{IdentityDigest, IdentityHasher};
 use sha3::{Digest, Sha3_512};
 
 #[test]

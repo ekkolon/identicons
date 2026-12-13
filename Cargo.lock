@@ -124,7 +124,7 @@ dependencies = [
 ]
 
 [[package]]
-name = "identicon"
+name = "identicons"
 version = "0.2.0"
 dependencies = [
  "cshake",

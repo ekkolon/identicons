@@ -3,7 +3,7 @@
 use std::{hint::black_box, time::Instant};
 
 use cshake::digest::CustomizedInit;
-use identicon::{
+use identicons::{
     Identicon, IdentityDigest, Layout, Palette, PngCompression, PngFormat, PngOptions, Renderer,
     VisualConfig, VisualProfile,
 };
@@ -190,7 +190,7 @@ fn main() {
         "Type sizes in bytes: IdentityDigest={}, Identicon={}, IdentityHasher={}",
         std::mem::size_of::<IdentityDigest>(),
         std::mem::size_of::<Identicon>(),
-        std::mem::size_of::<identicon::IdentityHasher>()
+        std::mem::size_of::<identicons::IdentityHasher>()
     );
     if !std::env::args_os().any(|arg| arg == "--render-only") {
         hash_comparison();

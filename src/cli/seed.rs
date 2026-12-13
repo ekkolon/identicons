@@ -1,6 +1,6 @@
 use std::{fs::File, io::Read, path::Path};
 
-use identicon::{IdentityDigest, IdentityHasher};
+use identicons::{IdentityDigest, IdentityHasher};
 
 use crate::args::Source;
 

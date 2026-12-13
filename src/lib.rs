@@ -5,7 +5,7 @@
 //! lossy visual hints and cannot authenticate a person, device or key.
 //!
 //! ```
-//! use identicon::Identicon;
+//! use identicons::Identicon;
 //!
 //! let icon = Identicon::from_seed(b"alice");
 //! assert_eq!(icon.pattern().grid(), 15);

@@ -1,4 +1,4 @@
-# identicon
+# identicons
 
 Generate deterministic, GitHub-inspired avatars from bytes. The Rust library
 derives a 64-byte SHA3-512 digest and renders it as a two-colour grid. The same
@@ -9,17 +9,16 @@ or render RGB8 pixels into a buffer you provide.
 
 ## Quick start
 
-Requires Rust 1.85 or later. From your application, add a local checkout of
-this repository. Adjust the path to match your directory layout.
+Requires Rust 1.85 or later. Add the crate from crates.io:
 
 ```sh
-cargo add identicon --path ../identicon --features png
+cargo add identicons --features png
 ```
 
 Generate a 420 × 420 RGB8 PNG with the default mirrored 15 × 15 grid.
 
 ```rust
-use identicon::Identicon;
+use identicons::Identicon;
 
 fn main() -> Result<(), Box<dyn std::error::Error>> {
     let avatar = Identicon::from_seed(b"alice");
@@ -38,7 +37,7 @@ This example uses a dark palette and a namespaced seed. It writes pixels
 into a caller-owned buffer and works with no Cargo features enabled.
 
 ```rust
-use identicon::{Layout, Palette, Renderer, Symmetry, VisualConfig, VisualProfile};
+use identicons::{Layout, Palette, Renderer, Symmetry, VisualConfig, VisualProfile};
 
 fn main() -> Result<(), Box<dyn std::error::Error>> {
     let config = VisualConfig {
@@ -90,15 +89,15 @@ choose between fast and compact compression.
 
 ## Command line
 
-From the repository checkout:
+Install the command-line tool from crates.io:
 
 ```sh
-cargo install --path . --locked --features cli
+cargo install identicons --locked --features cli
 
-identicon --seed alice -o alice.png
-identicon --seed-file image.dat --namespace example.assets --size 128 \
+identicons --seed alice -o alice.png
+identicons --seed-file image.dat --namespace example.assets --size 128 \
   --format png-indexed --compression compact -o avatar.png
-identicon --help
+identicons --help
 ```
 
 Use a numeric ID, `--seed` for UTF-8 text, or `--seed-file` for bytes

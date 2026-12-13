@@ -6,7 +6,7 @@ use std::io::{self, BufWriter, IsTerminal, Write};
 use std::path::Path;
 use std::process::ExitCode;
 
-use identicon::{Identicon, Layout, Palette, PngOptions, Renderer, VisualConfig};
+use identicons::{Identicon, Layout, Palette, PngOptions, Renderer, VisualConfig};
 
 #[path = "cli/args.rs"]
 mod args;
@@ -18,13 +18,13 @@ mod seed;
 use args::{Args, Format, Parsed, Source, parse};
 
 const USAGE: &str = "\
-identicon - deterministic binary identicon generator (offline)
+identicons - deterministic binary identicon generator (offline)
 
 USAGE:
-    identicon <USER_ID> [-o <FILE>|-]
-    identicon --seed <TEXT> [-o <FILE>|-]
-    identicon --seed-file <PATH> [-o <FILE>|-]
-    identicon <USER_ID> --info
+    identicons <USER_ID> [-o <FILE>|-]
+    identicons --seed <TEXT> [-o <FILE>|-]
+    identicons --seed-file <PATH> [-o <FILE>|-]
+    identicons <USER_ID> --info
 
 ARGS:
     <USER_ID>            Unsigned numeric identifier (canonical decimal representation).
@@ -33,7 +33,7 @@ OPTIONS:
         --seed <TEXT>    Hash arbitrary UTF-8 text instead of a numeric id
         --seed-file <PATH> Stream bytes from a regular file
     -o, --output <FILE>  Output path; '-' writes to stdout
-                         [default: <USER_ID> or identicon, with the format extension]
+                         [default: <USER_ID> or identicons, with the format extension]
         --format <TYPE>  png (default), png-indexed, or svg
         --compression <MODE> fast (default) or compact for PNG
         --in-place       Write directly to a named output file
@@ -84,7 +84,7 @@ fn prepare(args: &Args) -> Result<(VisualConfig<'_>, Layout), String> {
 fn write_image(
     renderer: &Renderer<'_>,
     format: Format,
-    compression: identicon::PngCompression,
+    compression: identicons::PngCompression,
     mut output: impl Write,
 ) -> Result<(), String> {
     if let Some(format) = format.png() {
@@ -139,7 +139,7 @@ fn run(args: &Args, icon: &Identicon, renderer: &Renderer<'_>) -> Result<(), Str
         let extension = format.extension();
         default_name = match &args.source {
             Source::Id(id) => format!("{id}.{extension}"),
-            Source::Seed(_) | Source::File(_) => format!("identicon.{extension}"),
+            Source::Seed(_) | Source::File(_) => format!("identicons.{extension}"),
         };
         Path::new(&default_name)
     };
@@ -150,7 +150,7 @@ fn run(args: &Args, icon: &Identicon, renderer: &Renderer<'_>) -> Result<(), Str
 }
 
 fn fail(code: u8, msg: &str) -> ExitCode {
-    eprintln!("identicon: {msg}");
+    eprintln!("identicons: {msg}");
     ExitCode::from(code)
 }
 
@@ -164,7 +164,7 @@ fn write_text(text: &str) -> ExitCode {
 fn main() -> ExitCode {
     match parse(std::env::args_os().skip(1)) {
         Ok(Parsed::Help) => write_text(USAGE),
-        Ok(Parsed::Version) => write_text(concat!("identicon ", env!("CARGO_PKG_VERSION"), "\n")),
+        Ok(Parsed::Version) => write_text(concat!("identicons ", env!("CARGO_PKG_VERSION"), "\n")),
         Ok(Parsed::Run(args)) => {
             let (config, layout) = match prepare(&args) {
                 Ok(prepared) => prepared,

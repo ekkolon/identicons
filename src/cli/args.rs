@@ -1,6 +1,6 @@
 use std::{ffi::OsString, path::PathBuf};
 
-use identicon::{Palette, PngCompression, PngFormat, Symmetry, VisualProfile};
+use identicons::{Palette, PngCompression, PngFormat, Symmetry, VisualProfile};
 
 #[derive(Debug, PartialEq, Eq)]
 pub(super) enum Source {

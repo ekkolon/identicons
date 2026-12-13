@@ -2,7 +2,7 @@
 
 #![cfg(feature = "png")]
 
-use identicon::{IMAGE_SIZE, Identicon, Renderer};
+use identicons::{IMAGE_SIZE, Identicon, Renderer};
 
 #[test]
 fn png_decodes_to_the_rendered_pixels() {
@@ -77,7 +77,7 @@ fn odd_layout_and_late_io_failure() {
     }
 
     let icon = Identicon::from_seed(b"odd-layout");
-    let renderer = Renderer::new(&icon, identicon::Layout::new(73, 4).unwrap()).unwrap();
+    let renderer = Renderer::new(&icon, identicons::Layout::new(73, 4).unwrap()).unwrap();
     let mut png = Vec::new();
     renderer.write_png(&mut png).unwrap();
     let mut reader = png::Decoder::new(std::io::Cursor::new(&png))
@@ -96,7 +96,7 @@ fn odd_layout_and_late_io_failure() {
 fn png_bands_cover_images_without_a_top_margin() {
     let icon = Identicon::from_seed(b"no-top-margin");
     for edge in [15, 16] {
-        let renderer = Renderer::new(&icon, identicon::Layout::new(edge, 0).unwrap()).unwrap();
+        let renderer = Renderer::new(&icon, identicons::Layout::new(edge, 0).unwrap()).unwrap();
         let mut png = Vec::new();
         renderer.write_png(&mut png).unwrap();
 
@@ -112,7 +112,7 @@ fn png_bands_cover_images_without_a_top_margin() {
 
 #[test]
 fn indexed_png_preserves_pixels_at_byte_and_cell_boundaries() {
-    use identicon::{Layout, Palette, PngFormat, Symmetry, VisualConfig, VisualProfile};
+    use identicons::{Layout, Palette, PngFormat, Symmetry, VisualConfig, VisualProfile};
     use png::{BitDepth, ColorType, Transformations};
 
     for (profile, edge) in [
@@ -150,7 +150,7 @@ fn indexed_png_preserves_pixels_at_byte_and_cell_boundaries() {
 
 #[test]
 fn compression_policy_preserves_decoded_pixels() {
-    use identicon::{PngCompression, PngFormat, PngOptions};
+    use identicons::{PngCompression, PngFormat, PngOptions};
 
     let icon = Identicon::from_seed(b"compression");
     let renderer = Renderer::with_default_layout(&icon);
