@@ -1,0 +1,37 @@
+[package]
+name = "identicon"
+version = "0.1.0"
+edition = "2024"
+description = "Byte-exact re-implementation of GitHub's identicon generator (library + CLI)"
+license = "MIT"
+readme = "README.md"
+keywords = ["github", "identicon", "avatar", "png", "cli"]
+categories = ["command-line-utilities", "multimedia::images"]
+exclude = [".github/"]
+
+[lib]
+name = "identicon"
+path = "src/lib.rs"
+
+[[bin]]
+name = "identicon"
+path = "src/main.rs"
+
+[dependencies]
+md-5 = { version = "0.11", default-features = false }
+
+[dev-dependencies]
+png = "0.18"
+
+[profile.release]
+lto = "fat"
+codegen-units = 1
+panic = "abort"
+strip = true
+
+[lints.rust]
+unsafe_code = "forbid"
+missing_docs = "warn"
+
+[lints.clippy]
+pedantic = { level = "warn", priority = -1 }
