@@ -1,0 +1,2 @@
+# Development and verification scripts are excluded from language statistics.
+scripts/*.py linguist-detectable=false
