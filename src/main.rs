@@ -31,7 +31,6 @@ OPTIONS:
 
 EXIT CODES:
     0 success, 1 runtime error (I/O), 2 usage error
-
 ";
 
 enum Source {
@@ -77,7 +76,7 @@ fn parse<I: Iterator<Item = String>>(mut it: I) -> Result<Parsed, String> {
                     "identicon ",
                     env!("CARGO_PKG_VERSION"),
                     "\n"
-                )))
+                )));
             }
             "--info" => info = true,
             "-o" | "--output" => output = Some(value("--output")?),
@@ -88,9 +87,7 @@ fn parse<I: Iterator<Item = String>>(mut it: I) -> Result<Parsed, String> {
                     return Err("only one <USER_ID> may be given".into());
                 }
                 if arg.is_empty() || !arg.bytes().all(|b| b.is_ascii_digit()) {
-                    return Err(format!(
-                        "'{arg}' is not a numeric user id"
-                    ));
+                    return Err(format!("'{arg}' is not a numeric user id"));
                 }
                 id = Some(
                     arg.parse()

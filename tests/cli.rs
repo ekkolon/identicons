@@ -48,12 +48,7 @@ fn stdout_streams_the_library_png() {
         .spawn()
         .unwrap();
     let mut bytes = Vec::new();
-    child
-        .stdout
-        .take()
-        .unwrap()
-        .read_to_end(&mut bytes)
-        .unwrap();
+    child.stdout.take().unwrap().read_to_end(&mut bytes).unwrap();
     assert!(child.wait().unwrap().success());
     assert_eq!(bytes, Identicon::from_user_id(2).to_png().unwrap());
 }

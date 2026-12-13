@@ -40,12 +40,13 @@ The visual format is fixed and independent of PNG compression:
 2. Each of digest bytes 0–14 encodes one row of a 15 × 15 binary grid.
    For columns 0–7, bit c controls columns c and 14−c; bit 7 controls the
    centre. A completely empty grid maps to a single filled centre cell.
-3. Derive one foreground colour using the low 12 bits of the big-endian
-   integer in bytes 15–16 for hue (divide by 4096), byte 17 for
-   saturation (0.65 − 0.20 × byte/255), and byte 18 for lightness
-   (0.75 − 0.20 × byte/255). Integer rational HSL-to-RGB conversion rounds
-   each channel half up. Bytes 19–31 are retained in the identity digest
-   but not used in the visual encoding.
+3. Select one of 64 distinct foreground colours using the low six bits of
+   digest byte 15. The palette is generated in OKLCH with 32 equally spaced
+   hues, chroma 0.085, and lightness solved numerically for sRGB relative
+   luminance contrast targets 3.3:1 and 4.0:1 against #f0f0f0. Every colour
+   is in gamut before quantization. RGB8 values are frozen in
+   `src/palette.rs`; `scripts/generate-palette.py` reproduces them.
+   The remaining digest bits are retained but not displayed.
 4. Render 420 × 420 RGB8 pixels, background #f0f0f0, 30 px margins,
    non-overlapping 24 × 24 cells. Encode with the maintained PNG crate.
    The RGB pixels are the compatibility contract, not the compressed bytes.
@@ -61,6 +62,9 @@ that two independent shapes coincide is 2^-120 + 2^-239. The probability
 of any exact image collision is no greater than the shape-only union
 bound n(n−1)/2 × (2^-120 + 2^-239), ignoring the additional colour diversity.
 At one billion distinct seeds this is approximately 3.8 × 10^-19.
+The 64 unique, equally probable colours contribute another six independent
+bits, reducing the exact RGB image union bound by 64 to approximately
+5.9 × 10^-21 at one billion seeds.
 
 This is an accidental-collision estimate, not a guarantee or a
 cryptographic authentication mechanism. An adversary can search for
@@ -73,6 +77,7 @@ guessable personal data; deterministic hashing does not anonymize inputs.
 ## Development
 
 ```sh
+python3 scripts/generate-palette.py --check
 cargo +1.85.0 generate-lockfile
 cargo test --locked
 cargo fmt --check
@@ -81,6 +86,7 @@ cargo clippy --all-targets --locked -- -D warnings
 
 Tests cover canonical IDs, deterministic derivation, exact visual vectors,
 symmetry, nonempty shapes, rendering bounds, 100,000 sampled shapes,
+palette uniqueness, uniform selection and contrast bounds,
 PNG round trips, writer failures and CLI behaviour.
 
 ## Migration from 0.1

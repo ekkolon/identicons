@@ -2,6 +2,9 @@
 
 ## 0.2.0 (unreleased)
 
+- Use a mathematically generated, gamut-safe OKLCH palette with bounded contrast and uniform selection.
+- Initialize SHA-256 repositories correctly in CI with checkout v6.0.3.
+
 - Replace MD5 with domain-separated BLAKE3 and expand the mirrored binary grid to 15 × 15.
 - Preserve the single-colour, muted GitHub-inspired aesthetic while preventing blank patterns.
 - Use the maintained PNG encoder instead of custom compression; encoding is fallible.

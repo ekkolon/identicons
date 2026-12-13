@@ -8,6 +8,8 @@
 
 use std::io::Write;
 
+mod palette;
+
 /// Stable domain for version 1 seed derivation.
 pub const DOMAIN: &str = "ekkolon identicon visual identity v1";
 /// Edge length of the image, in pixels.
@@ -151,7 +153,8 @@ impl Identicon {
     ///
     /// Returns PNG encoding or writer errors.
     pub fn write_png<W: Write>(&self, w: W) -> Result<(), png::EncodingError> {
-        let mut encoder = png::Encoder::new(w, 420, 420);
+        let size = u32::try_from(IMAGE_SIZE).expect("fixed image dimension fits u32");
+        let mut encoder = png::Encoder::new(w, size, size);
         encoder.set_color(png::ColorType::Rgb);
         encoder.set_depth(png::BitDepth::Eight);
         let mut writer = encoder.write_header()?;
@@ -160,39 +163,10 @@ impl Identicon {
     }
 }
 
-// Integer HSL conversion, avoiding platform-dependent floating-point rounding.
-// H = hue12 / 4096, S = (3315 - 4*s) / 5100,
-// L = (3825 - 4*l) / 5100. L > 1/2 for all inputs.
+// Six independent digest bits select one of 64 distinct, quantized OKLCH
+// colours. The integer lookup freezes the rendered RGB across architectures.
 fn foreground(digest: &[u8; 32]) -> [u8; 3] {
-    const SCALE: u64 = 5100;
-    const HUE_SCALE: u64 = 4096;
-    const DENOM: u64 = SCALE * SCALE * HUE_SCALE;
-
-    let hue = u64::from(u16::from_be_bytes([digest[15], digest[16]]) & 0x0fff);
-    let s = 3315 - 4 * u64::from(digest[17]);
-    let l = 3825 - 4 * u64::from(digest[18]);
-    let chroma = 2 * (SCALE - l) * s;
-    let low = (l * SCALE - chroma / 2) * HUE_SCALE;
-    let h = hue * 6;
-    let fraction = h % HUE_SCALE;
-    let x = chroma
-        * if (h / HUE_SCALE) % 2 == 0 {
-            fraction
-        } else {
-            HUE_SCALE - fraction
-        };
-    let c = chroma * HUE_SCALE;
-    let channels = match h / HUE_SCALE {
-        0 => [c, x, 0],
-        1 => [x, c, 0],
-        2 => [0, c, x],
-        3 => [0, x, c],
-        4 => [x, 0, c],
-        _ => [c, 0, x],
-    };
-    channels.map(|v| {
-        u8::try_from(((low + v) * 255 + DENOM / 2) / DENOM).expect("HSL channels fit RGB8")
-    })
+    palette::COLORS[usize::from(digest[15] & 0x3f)]
 }
 
 #[cfg(test)]
@@ -224,7 +198,7 @@ mod tests {
         digest[0] = 0x81;
         digest[14] = 0x02;
         let icon = Identicon::from_digest(digest);
-        assert_eq!(icon.color(), [233, 150, 150]);
+        assert_eq!(icon.color(), [178, 113, 133]);
         assert_eq!(icon.grid_ascii().lines().next(), Some("#......#......#"));
         assert_eq!(icon.grid_ascii().lines().last(), Some(".#...........#."));
         assert_eq!(icon.digest(), digest);
@@ -260,6 +234,43 @@ mod tests {
         for id in 0..100_000 {
             assert!(seen.insert(Identicon::from_user_id(id).rows));
         }
+    }
+
+    #[test]
+    fn palette_is_unique_balanced_and_has_bounded_contrast() {
+        fn luminance(rgb: [u8; 3]) -> f64 {
+            let [r, g, b] = rgb.map(|channel| {
+                let v = f64::from(channel) / 255.0;
+                if v <= 0.040_45 {
+                    v / 12.92
+                } else {
+                    ((v + 0.055) / 1.055).powf(2.4)
+                }
+            });
+            0.2126 * r + 0.7152 * g + 0.0722 * b
+        }
+
+        let mut counts = std::collections::HashMap::new();
+        for byte in 0..=u8::MAX {
+            let mut digest = [0; 32];
+            digest[15] = byte;
+            let color = Identicon::from_digest(digest).color();
+            let contrast = (luminance(BACKGROUND) + 0.05) / (luminance(color) + 0.05);
+            assert!((3.25..=4.05).contains(&contrast), "{color:?}: {contrast}");
+            *counts.entry(color).or_insert(0_u32) += 1;
+        }
+        assert_eq!(counts.len(), 64);
+        assert!(counts.values().all(|&count| count == 4));
+    }
+
+    #[test]
+    fn changing_colour_does_not_change_pattern() {
+        let a = Identicon::from_digest([0x55; 32]);
+        let mut digest = a.digest();
+        digest[15] ^= 1;
+        let b = Identicon::from_digest(digest);
+        assert_eq!(a.rows, b.rows);
+        assert_ne!(a.color(), b.color());
     }
 
     #[test]
