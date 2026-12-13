@@ -80,6 +80,31 @@ PNG defaults to RGB8. Use `--format png-indexed` or
 that inspect the IHDR colour type or a raw decoder buffer can continue
 to request RGB8.
 
+### Binary seeds and output policy
+
+```sh
+identicon --seed-file image.dat --namespace example.assets --size 128 \
+  --format png-indexed --compression compact -o avatar.png
+```
+
+`--seed-file` reads a regular file in bounded chunks using the V1
+streaming hasher. The input should remain stable while it is being
+read. The same bytes and namespace produce the same identity as the
+library API. `--seed`, `--seed-file`, and the numeric ID are alternative
+input sources.
+
+PNG's default `fast` compression favours latency. Select `compact` for
+a smaller file at higher CPU cost. Library callers can use
+`Renderer::write_png_with_options` with `PngOptions`, or write an SVG
+directly to an I/O writer using `write!(output, "{}", renderer.svg())`.
+
+Named file output is staged in the destination directory and published
+after encoding and flushing. Use `--in-place` when intentionally writing
+through a symlink or to a special file. That mode can leave a partial
+file after an I/O error. Staged output protects the destination from
+failed encodes. It does not synchronize the file or directory for
+power-loss durability. Standard output is streamed directly.
+
 The crate uses Rust 1.85+ and edition 2024. The repository lockfile covers
 reproducible CLI and CI builds. Library consumers resolve dependencies
 with their own Cargo lockfile.

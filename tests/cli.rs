@@ -280,3 +280,75 @@ fn invalid_options_leave_existing_output_untouched() {
         assert_eq!(std::fs::read(&path).unwrap(), b"prior file");
     }
 }
+
+#[test]
+fn seed_file_hashes_exact_binary_contents_with_namespace() {
+    let path = scratch("binary-seed");
+    let seed: Vec<_> = (0..=u8::MAX).cycle().take(20_001).collect();
+    std::fs::write(&path, &seed).unwrap();
+    let output = bin()
+        .arg("--seed-file")
+        .arg(&path)
+        .args(["--namespace", "org.example", "--info"])
+        .output()
+        .unwrap();
+    assert!(output.status.success());
+    let identity = identicon::IdentityDigest::in_namespace(b"org.example", &seed);
+    assert!(
+        String::from_utf8(output.stdout)
+            .unwrap()
+            .starts_with(&format!("sha3-512 {identity}\n"))
+    );
+}
+
+#[test]
+fn compact_png_is_available_from_cli() {
+    let output = bin()
+        .args([
+            "1",
+            "--format",
+            "png-indexed",
+            "--compression",
+            "compact",
+            "-o",
+            "-",
+        ])
+        .output()
+        .unwrap();
+    assert!(output.status.success());
+    let reader = png::Decoder::new(std::io::Cursor::new(output.stdout))
+        .read_info()
+        .unwrap();
+    assert_eq!(reader.info().bit_depth, png::BitDepth::One);
+    assert_eq!(reader.info().color_type, png::ColorType::Indexed);
+    let output = bin()
+        .args(["1", "--format", "svg", "--compression", "compact"])
+        .output()
+        .unwrap();
+    assert_eq!(output.status.code(), Some(2));
+}
+
+#[cfg(unix)]
+#[test]
+fn direct_output_is_explicit_for_symlinks() {
+    use std::os::unix::fs::symlink;
+
+    let target = scratch("symlink-target.png");
+    let alias = scratch("symlink-alias.png");
+    std::fs::write(&target, b"old image").unwrap();
+    symlink(&target, &alias).unwrap();
+
+    let publish = bin().args(["1", "-o"]).arg(&alias).output().unwrap();
+    assert_eq!(publish.status.code(), Some(1));
+    assert_eq!(std::fs::read(&target).unwrap(), b"old image");
+    let publish = bin()
+        .args(["1", "--in-place", "-o"])
+        .arg(&alias)
+        .output()
+        .unwrap();
+    assert!(publish.status.success());
+    assert_eq!(
+        std::fs::read(&target).unwrap(),
+        Identicon::from_user_id(1).to_png().unwrap()
+    );
+}

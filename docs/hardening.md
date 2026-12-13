@@ -130,10 +130,36 @@ indexed mode changes the PNG colour type. Readers that need an RGB8
 buffer can expand the palette or keep using RGB8 encoding.
 
 The audit keeps namespace, digest, palette and raster responsibilities
-separate. It introduces no dependencies. The CLI writes to its destination
-as a stream. Filesystem failures can still leave a partial output after
-writing starts. Peak process RSS and target-specific hardware counters
-were outside this benchmark.
+separate. Peak process RSS and target-specific hardware counters were
+outside this benchmark.
+
+### Follow-up audit
+
+| Finding | Resolution |
+| --- | --- |
+| Opening the final path truncated an existing image before encoding. | Stage named output alongside its destination and publish after the encoder and buffered writer finish. Existing regular-file permissions are preserved. A file created concurrently at a previously absent path is kept. Direct writes to symlinks or special files require `--in-place`. |
+| The CLI could only derive a digest from an argument. | `--seed-file` uses the length-framed V1 streaming hasher with an 8 KiB read buffer. Tests cover binary data crossing the buffer boundary and a nonempty namespace. |
+| SVG formatted each coordinate through multiple writer calls and the CLI built an intermediate String. | Write each run as one bounded decimal path command. The CLI streams that same formatter directly to the output writer. The formatter and direct SVG writer produce identical text. |
+| PNG had only a latency-oriented compression policy. | Add a compact policy for stored images. Both policies decode to the same V1 RGB pixels and the fast policy retains the previous byte stream. |
+
+Using a reusable string, the pinned A/B runs reduced 64 px SVG encoding
+from 3.49 µs to 1.99 µs for the default avatar and from 10.20 µs to
+6.13 µs for dense V1. At 420 px the runs measured 3.42 to 2.63 µs and
+10.34 to 8.47 µs, respectively. Separate release binaries were run in
+before–after–after–before order on the same core.
+
+| 420 px sample | Fast size | Compact size | Fast encode | Compact encode |
+| --- | ---: | ---: | ---: | ---: |
+| RGB8 PNG | 19,959 B | 1,813 B | 86 µs | 832 µs |
+| One-bit indexed PNG | 2,067 B | 411 B | 17 µs | 201 µs |
+
+Measurements use the same rendered sample and a reused output buffer.
+Compact PNG trades latency for encoded size. The CLI-only `tempfile`
+dependency provides staged replacement. The library graph with default
+features disabled is unchanged. File replacement protects against
+encoding failures and preserves basic permission bits. It does not
+provide power-loss durability or preserve file ownership, hard links,
+or all filesystem metadata.
 
 ## Visual and statistical review
 
@@ -173,6 +199,7 @@ cargo test --release --locked --all-features
 cargo test --release --locked --test distribution -- --ignored --nocapture
 cargo bench --locked --features png,svg --bench operations
 cargo bench --locked --features png,svg --bench operations -- --render-only
+cargo bench --locked --features png,svg --bench operations -- --compression-only
 cargo run --release --locked --features png --example contact_sheet
 python3 scripts/review-palette.py
 cargo deny --locked check

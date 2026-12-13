@@ -344,6 +344,15 @@ impl<'a> Renderer<'a> {
         }
     }
 
+    /// Return a display value that formats the SVG directly into its writer.
+    ///
+    /// This is useful with `write!` on an I/O writer or a string.
+    #[cfg(feature = "svg")]
+    #[must_use]
+    pub fn svg(&self) -> impl fmt::Display + '_ {
+        Svg(self)
+    }
+
     /// Write a standalone SVG with the same geometry and colours as the raster.
     ///
     /// # Errors
@@ -366,7 +375,7 @@ impl<'a> Renderer<'a> {
             for (column, run) in foreground_runs(bits) {
                 let x = self.origin + column * pitch;
                 let width = run * pitch;
-                write!(output, "M{x} {y}h{width}v{pitch}H{x}z")?;
+                write_svg_run(output, [x, y, width, pitch, x])?;
             }
         }
         output.write_str("\"/></svg>")
@@ -409,13 +418,33 @@ impl<'a> Renderer<'a> {
         output: impl std::io::Write,
         format: PngFormat,
     ) -> Result<(), PngError> {
+        self.write_png_with_options(
+            output,
+            PngOptions {
+                format,
+                ..PngOptions::default()
+            },
+        )
+    }
+
+    /// Write a streaming PNG with explicit pixel encoding and compression.
+    ///
+    /// # Errors
+    ///
+    /// Returns an error if scanline allocation, encoding, or writing fails.
+    #[cfg(feature = "png")]
+    pub fn write_png_with_options(
+        &self,
+        output: impl std::io::Write,
+        options: PngOptions,
+    ) -> Result<(), PngError> {
         use std::io::Write;
 
         let mut encoder = png::Encoder::new(output, self.edge, self.edge);
         let [br, bg, bb] = self.icon.background();
         let [fr, fg, fb] = self.icon.color();
         let palette = [br, bg, bb, fr, fg, fb];
-        let stride = match format {
+        let stride = match options.format {
             PngFormat::Rgb8 => {
                 encoder.set_color(png::ColorType::Rgb);
                 encoder.set_depth(png::BitDepth::Eight);
@@ -429,13 +458,16 @@ impl<'a> Renderer<'a> {
             }
         };
         // A two-colour image has long runs and repeated rows.
-        encoder.set_compression(png::Compression::Fast);
+        encoder.set_compression(match options.compression {
+            PngCompression::Fast => png::Compression::Fast,
+            PngCompression::Compact => png::Compression::Balanced,
+        });
         encoder.set_filter(png::Filter::Up);
         let mut row = allocate_scanline(stride)?;
         let mut writer = encoder.write_header().map_err(PngError::encode)?;
         let mut stream = writer.stream_writer().map_err(PngError::encode)?;
         for (bits, repeat) in self.bands() {
-            match format {
+            match options.format {
                 PngFormat::Rgb8 => self.paint_bits(bits, &mut row),
                 PngFormat::Indexed1 => self.paint_indices(bits, &mut row),
             }
@@ -503,6 +535,40 @@ impl Identicon {
     }
 }
 
+#[cfg(feature = "svg")]
+struct Svg<'renderer, 'icon>(&'renderer Renderer<'icon>);
+
+#[cfg(feature = "svg")]
+impl fmt::Display for Svg<'_, '_> {
+    fn fmt(&self, output: &mut fmt::Formatter<'_>) -> fmt::Result {
+        self.0.write_svg(output)
+    }
+}
+
+#[cfg(feature = "svg")]
+fn write_svg_run(output: &mut impl fmt::Write, coordinates: [usize; 5]) -> fmt::Result {
+    // One command byte and up to MAX_EDGE's decimal digits per coordinate.
+    const DIGITS: usize = Layout::MAX_EDGE.ilog10() as usize + 1;
+    let mut command = [0; 5 * (1 + DIGITS) + 1];
+    let mut end = 0;
+    for (marker, mut value) in b"M hvH".iter().copied().zip(coordinates) {
+        command[end] = marker;
+        end += 1;
+        let start = end;
+        loop {
+            command[end] = b"0123456789"[value % 10];
+            end += 1;
+            value /= 10;
+            if value == 0 {
+                break;
+            }
+        }
+        command[start..end].reverse();
+    }
+    command[end] = b'z';
+    output.write_str(core::str::from_utf8(&command[..=end]).map_err(|_| fmt::Error)?)
+}
+
 #[cfg(any(feature = "svg", feature = "png"))]
 fn foreground_runs(mut bits: u32) -> impl Iterator<Item = (usize, usize)> {
     core::iter::from_fn(move || {
@@ -534,6 +600,28 @@ pub enum PngFormat {
     Rgb8,
     /// Two-entry sRGB palette with one bit per pixel.
     Indexed1,
+}
+
+/// Options for streaming PNG encoding.
+#[cfg(feature = "png")]
+#[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
+pub struct PngOptions {
+    /// Colour type and bit depth.
+    pub format: PngFormat,
+    /// CPU time and encoded-size tradeoff.
+    pub compression: PngCompression,
+}
+
+/// Compression strategy for a lossless identicon PNG.
+#[cfg(feature = "png")]
+#[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
+#[non_exhaustive]
+pub enum PngCompression {
+    /// Fast encoding, suited to generating avatars on demand.
+    #[default]
+    Fast,
+    /// Spend more CPU time on reducing encoded file size.
+    Compact,
 }
 
 fn fill(output: &mut [u8], color: [u8; 3]) {

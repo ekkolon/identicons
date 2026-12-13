@@ -30,7 +30,7 @@ pub use identity::{IdentityDigest, IdentityHasher, ParseIdentityError, SeedLengt
 pub use render::{Layout, LayoutError, RenderError, Renderer};
 #[cfg(feature = "png")]
 #[doc(inline)]
-pub use render::{PngError, PngFormat};
+pub use render::{PngCompression, PngError, PngFormat, PngOptions};
 #[doc(inline)]
 pub use visual::{
     Identicon, Palette, PaletteError, Pattern, Symmetry, VisualCapacity, VisualConfig,

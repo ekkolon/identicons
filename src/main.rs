@@ -2,15 +2,18 @@
 
 #![forbid(unsafe_code)]
 
-use std::fs::File;
 use std::io::{self, BufWriter, IsTerminal, Write};
 use std::path::Path;
 use std::process::ExitCode;
 
-use identicon::{Identicon, Layout, Palette, Renderer, VisualConfig};
+use identicon::{Identicon, Layout, Palette, PngOptions, Renderer, VisualConfig};
 
 #[path = "cli/args.rs"]
 mod args;
+#[path = "cli/output.rs"]
+mod output;
+#[path = "cli/seed.rs"]
+mod seed;
 
 use args::{Args, Format, Parsed, Source, parse};
 
@@ -20,6 +23,7 @@ identicon - deterministic binary identicon generator (offline)
 USAGE:
     identicon <USER_ID> [-o <FILE>|-]
     identicon --seed <TEXT> [-o <FILE>|-]
+    identicon --seed-file <PATH> [-o <FILE>|-]
     identicon <USER_ID> --info
 
 ARGS:
@@ -27,9 +31,12 @@ ARGS:
 
 OPTIONS:
         --seed <TEXT>    Hash arbitrary UTF-8 text instead of a numeric id
+        --seed-file <PATH> Stream bytes from a regular file
     -o, --output <FILE>  Output path; '-' writes to stdout
                          [default: <USER_ID> or identicon, with the format extension]
         --format <TYPE>  png (default), png-indexed, or svg
+        --compression <MODE> fast (default) or compact for PNG
+        --in-place       Write directly to a named output file
         --profile <NAME> avatar (default) or dense
         --symmetry <AXIS> horizontal (default), vertical, or none
         --theme <NAME>   light (default) or dark
@@ -47,7 +54,7 @@ EXIT CODES:
     0 success, 1 runtime error (I/O), 2 usage error
 ";
 
-fn prepare(args: &Args) -> Result<(Identicon, Layout), String> {
+fn prepare(args: &Args) -> Result<(VisualConfig<'_>, Layout), String> {
     let options = &args.options;
     let profile = options.profile.unwrap_or_default();
     let theme = options.theme.unwrap_or(Palette::LIGHT);
@@ -71,31 +78,27 @@ fn prepare(args: &Args) -> Result<(Identicon, Layout), String> {
         None => Layout::for_profile(edge, profile),
     }
     .map_err(|err| err.to_string())?;
-    let namespace = options.namespace.as_deref().unwrap_or_default().as_bytes();
-    let icon = match &args.source {
-        Source::Id(id) => config.derive(namespace, id.to_string().as_bytes()),
-        Source::Seed(seed) => config.derive(namespace, seed.as_bytes()),
-    };
-    Ok((icon, layout))
+    Ok((config, layout))
 }
 
 fn write_image(
     renderer: &Renderer<'_>,
     format: Format,
+    compression: identicon::PngCompression,
     mut output: impl Write,
 ) -> Result<(), String> {
     if let Some(format) = format.png() {
         renderer
-            .write_png_with_format(&mut output, format)
+            .write_png_with_options(
+                &mut output,
+                PngOptions {
+                    format,
+                    compression,
+                },
+            )
             .map_err(|err| err.to_string())?;
     } else {
-        let mut svg = String::new();
-        renderer
-            .write_svg(&mut svg)
-            .map_err(|err| err.to_string())?;
-        output
-            .write_all(svg.as_bytes())
-            .map_err(|err| err.to_string())?;
+        write!(output, "{}", renderer.svg()).map_err(|err| err.to_string())?;
     }
     output.flush().map_err(|err| err.to_string())
 }
@@ -116,6 +119,7 @@ fn run(args: &Args, icon: &Identicon, renderer: &Renderer<'_>) -> Result<(), Str
     }
 
     let format = args.options.format.unwrap_or_default();
+    let compression = args.options.compression.unwrap_or_default();
     if args
         .output
         .as_deref()
@@ -125,7 +129,7 @@ fn run(args: &Args, icon: &Identicon, renderer: &Renderer<'_>) -> Result<(), Str
         if format.png().is_some() && stdout.is_terminal() {
             return Err("refusing to write a PNG to a terminal; redirect or use -o <FILE>".into());
         }
-        return write_image(renderer, format, BufWriter::new(stdout.lock()));
+        return write_image(renderer, format, compression, BufWriter::new(stdout.lock()));
     }
 
     let default_name;
@@ -135,13 +139,14 @@ fn run(args: &Args, icon: &Identicon, renderer: &Renderer<'_>) -> Result<(), Str
         let extension = format.extension();
         default_name = match &args.source {
             Source::Id(id) => format!("{id}.{extension}"),
-            Source::Seed(_) => format!("identicon.{extension}"),
+            Source::Seed(_) | Source::File(_) => format!("identicon.{extension}"),
         };
         Path::new(&default_name)
     };
-    let file = File::create(path).map_err(|err| format!("{}: {err}", path.display()))?;
-    write_image(renderer, format, BufWriter::new(file))
-        .map_err(|err| format!("{}: {err}", path.display()))
+    output::write_file(path, args.in_place, |file| {
+        write_image(renderer, format, compression, BufWriter::new(file))
+    })
+    .map_err(|err| format!("{}: {err}", path.display()))
 }
 
 fn fail(code: u8, msg: &str) -> ExitCode {
@@ -161,10 +166,16 @@ fn main() -> ExitCode {
         Ok(Parsed::Help) => write_text(USAGE),
         Ok(Parsed::Version) => write_text(concat!("identicon ", env!("CARGO_PKG_VERSION"), "\n")),
         Ok(Parsed::Run(args)) => {
-            let (icon, layout) = match prepare(&args) {
+            let (config, layout) = match prepare(&args) {
                 Ok(prepared) => prepared,
                 Err(err) => return fail(2, &err),
             };
+            let namespace = args.options.namespace.as_deref().unwrap_or_default();
+            let identity = match seed::identity(&args.source, namespace.as_bytes()) {
+                Ok(identity) => identity,
+                Err(err) => return fail(1, &err),
+            };
+            let icon = Identicon::with_config(identity, config);
             let renderer = match Renderer::new(&icon, layout) {
                 Ok(renderer) => renderer,
                 Err(err) => return fail(2, &err.to_string()),

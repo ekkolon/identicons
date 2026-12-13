@@ -147,3 +147,29 @@ fn indexed_png_preserves_pixels_at_byte_and_cell_boundaries() {
         assert_eq!(renderer.render_rgb().unwrap(), expected);
     }
 }
+
+#[test]
+fn compression_policy_preserves_decoded_pixels() {
+    use identicon::{PngCompression, PngFormat, PngOptions};
+
+    let icon = Identicon::from_seed(b"compression");
+    let renderer = Renderer::with_default_layout(&icon);
+    let expected = renderer.render_rgb().unwrap();
+    for format in [PngFormat::Rgb8, PngFormat::Indexed1] {
+        let options = PngOptions {
+            format,
+            compression: PngCompression::Compact,
+        };
+        let mut bytes = Vec::new();
+        renderer
+            .write_png_with_options(&mut bytes, options)
+            .unwrap();
+        let mut decoder = png::Decoder::new(std::io::Cursor::new(bytes));
+        decoder.set_transformations(png::Transformations::EXPAND);
+        let mut reader = decoder.read_info().unwrap();
+        let mut rgb = vec![0; renderer.rgb_len()];
+        let frame = reader.next_frame(&mut rgb).unwrap();
+        assert_eq!(frame.buffer_size(), expected.len());
+        assert_eq!(rgb, expected);
+    }
+}

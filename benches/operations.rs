@@ -4,7 +4,8 @@ use std::{hint::black_box, time::Instant};
 
 use cshake::digest::CustomizedInit;
 use identicon::{
-    Identicon, IdentityDigest, Layout, Palette, PngFormat, Renderer, VisualConfig, VisualProfile,
+    Identicon, IdentityDigest, Layout, Palette, PngCompression, PngFormat, PngOptions, Renderer,
+    VisualConfig, VisualProfile,
 };
 use sha3::{Digest, Sha3_384, Sha3_512};
 use shake::digest::{ExtendableOutput, Update, XofReader};
@@ -154,7 +155,36 @@ fn mixed_png_batch() {
     }
 }
 
+fn compression_tradeoff() {
+    let avatar = Identicon::from_seed(b"alice");
+    let renderer = Renderer::with_default_layout(&avatar);
+    let mut buffer = Vec::new();
+    for format in [PngFormat::Rgb8, PngFormat::Indexed1] {
+        for compression in [PngCompression::Fast, PngCompression::Compact] {
+            let options = PngOptions {
+                format,
+                compression,
+            };
+            measure(&format!("{format:?} {compression:?} PNG 420"), 250, || {
+                buffer.clear();
+                renderer
+                    .write_png_with_options(black_box(&mut buffer), options)
+                    .unwrap();
+                buffer.len()
+            });
+            println!(
+                "{format:?} {compression:?} file size: {} bytes",
+                buffer.len()
+            );
+        }
+    }
+}
+
 fn main() {
+    if std::env::args_os().any(|arg| arg == "--compression-only") {
+        compression_tradeoff();
+        return;
+    }
     println!("Median wall time and min/max of five samples; 100 warmup operations.");
     println!(
         "Type sizes in bytes: IdentityDigest={}, Identicon={}, IdentityHasher={}",
@@ -167,4 +197,5 @@ fn main() {
     }
     rendering();
     mixed_png_batch();
+    compression_tradeoff();
 }

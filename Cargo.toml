@@ -29,11 +29,13 @@ alloc = []
 std = ["alloc"]
 png = ["std", "dep:png"]
 svg = []
-cli = ["png", "svg"]
+cli = ["png", "svg", "dep:tempfile"]
 
 [dependencies]
 png = { version = "0.18", default-features = false, optional = true }
 sha3 = { version = "0.12", default-features = false }
+
+tempfile = { version = "3.27", optional = true, default-features = false, features = ["getrandom"] }
 
 [dev-dependencies]
 cshake = { version = "0.2", default-features = false }

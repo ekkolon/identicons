@@ -1,11 +1,12 @@
 use std::{ffi::OsString, path::PathBuf};
 
-use identicon::{Palette, PngFormat, Symmetry, VisualProfile};
+use identicon::{Palette, PngCompression, PngFormat, Symmetry, VisualProfile};
 
 #[derive(Debug, PartialEq, Eq)]
 pub(super) enum Source {
     Id(u64),
     Seed(String),
+    File(PathBuf),
 }
 
 #[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
@@ -36,6 +37,7 @@ impl Format {
 #[derive(Debug, Default, PartialEq, Eq)]
 pub(super) struct Options {
     pub(super) format: Option<Format>,
+    pub(super) compression: Option<PngCompression>,
     pub(super) profile: Option<VisualProfile>,
     pub(super) symmetry: Option<Symmetry>,
     pub(super) theme: Option<Palette<'static>>,
@@ -64,6 +66,18 @@ impl Options {
                         ("png", Format::Png),
                         ("png-indexed", Format::IndexedPng),
                         ("svg", Format::Svg),
+                    ],
+                )?,
+            ),
+            "--compression" => set(
+                &mut self.compression,
+                flag,
+                choice(
+                    flag,
+                    &text()?,
+                    &[
+                        ("fast", PngCompression::Fast),
+                        ("compact", PngCompression::Compact),
                     ],
                 )?,
             ),
@@ -116,6 +130,7 @@ pub(super) struct Args {
     pub(super) source: Source,
     pub(super) output: Option<PathBuf>,
     pub(super) info: bool,
+    pub(super) in_place: bool,
     pub(super) options: Options,
 }
 
@@ -127,7 +142,7 @@ pub(super) enum Parsed {
 }
 
 pub(super) fn parse(mut args: impl Iterator<Item = OsString>) -> Result<Parsed, String> {
-    let (mut source, mut output, mut info) = (None, None, false);
+    let (mut source, mut output, mut info, mut in_place) = (None, None, false, false);
     let mut options = Options::default();
     while let Some(argument) = args.next() {
         let text = argument
@@ -149,10 +164,18 @@ pub(super) fn parse(mut args: impl Iterator<Item = OsString>) -> Result<Parsed, 
             ("-h" | "--help", None) => return Ok(Parsed::Help),
             ("-V" | "--version", None) => return Ok(Parsed::Version),
             ("--info", None) => info = true,
+            ("--in-place", None) => in_place = true,
             ("-o" | "--output", _) => set(&mut output, "--output", PathBuf::from(value()?))?,
             ("--seed", _) => {
                 let seed = text_value(value()?, flag)?;
-                set(&mut source, "seed or numeric user ID", Source::Seed(seed))?;
+                set(&mut source, "input source", Source::Seed(seed))?;
+            }
+            ("--seed-file", _) => {
+                set(
+                    &mut source,
+                    "input source",
+                    Source::File(PathBuf::from(value()?)),
+                )?;
             }
             (option, _) if option.starts_with("--") => options.set(flag, value)?,
             (option, _) if option.starts_with('-') => {
@@ -165,12 +188,22 @@ pub(super) fn parse(mut args: impl Iterator<Item = OsString>) -> Result<Parsed, 
                 let id = text
                     .parse()
                     .map_err(|_| format!("user id '{text}' does not fit in 64 bits"))?;
-                set(&mut source, "seed or numeric user ID", Source::Id(id))?;
+                set(&mut source, "input source", Source::Id(id))?;
             }
         }
     }
 
-    let source = source.ok_or("missing <USER_ID> or --seed (see --help)")?;
+    let source = source.ok_or("missing <USER_ID>, --seed, or --seed-file (see --help)")?;
+    if options.compression.is_some() && options.format == Some(Format::Svg) {
+        return Err("--compression applies to PNG output".into());
+    }
+    if in_place
+        && output
+            .as_deref()
+            .is_some_and(|path| path.as_os_str() == "-")
+    {
+        return Err("--in-place requires a file output".into());
+    }
     if info
         && output
             .as_deref()
@@ -182,6 +215,7 @@ pub(super) fn parse(mut args: impl Iterator<Item = OsString>) -> Result<Parsed, 
         source,
         output,
         info,
+        in_place,
         options,
     }))
 }

@@ -17,6 +17,11 @@
   derivation to the library.
 - Add opt-in streaming one-bit indexed PNG with the same decoded V1 pixels.
 
+- Stream regular binary seed files through the V1 identity hasher.
+- Stage named CLI files before publishing, with explicit direct output
+  for symlinks or special files.
+- Add a compact PNG compression option and faster, directly writable SVG.
+
 
 ## 0.1.0
 

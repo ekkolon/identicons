@@ -42,7 +42,8 @@ limits the raster edge to 8192 pixels and checks the full buffer size
 before rendering. For public endpoints, choose a smaller budget that
 accounts for request concurrency. Use caller-owned scanlines or streaming
 PNG where a full RGB buffer is undesirable. Encoder or writer failure may
-leave a partial stream. Applications that require atomic file replacement
-should write to a temporary file and publish only on success.
+leave a partial stream. The CLI stages named output before publishing
+by default. Applications writing through the library can stage output
+the same way when they require replacement after a successful encode.
 
 [Format and collision specification](docs/formats.md)

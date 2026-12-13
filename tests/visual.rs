@@ -176,6 +176,7 @@ fn svg_paths_match_raster_and_propagate_writer_error() {
     let renderer = Renderer::new(&icon, Layout::new(edge, 2).unwrap()).unwrap();
     let mut svg = String::new();
     renderer.write_svg(&mut svg).unwrap();
+    assert_eq!(renderer.svg().to_string(), svg);
     assert!(renderer.write_svg(&mut Reject).is_err());
     let [_, shape_and_end] = svg
         .split(" d=\"")
