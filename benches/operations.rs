@@ -47,7 +47,7 @@ fn hash_comparison() {
             output
         });
         measure("customized cSHAKE256 (64B)", count, || {
-            let mut hasher = cshake::CShake256::new_customized(b"identicon benchmark");
+            let mut hasher = cshake::CShake256::new_customized(b"identicons benchmark");
             hasher.update(black_box(&seed));
             let mut output = [0; 64];
             hasher.finalize_xof().read(&mut output);

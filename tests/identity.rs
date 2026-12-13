@@ -88,7 +88,7 @@ fn streaming_integrity_across_sponge_boundaries() {
         for seed_len in SIZES {
             let seed = [0x5a; 145];
             let seed = &seed[..seed_len];
-            let mut frame = b"identicon\0\x01\x01\x01".to_vec();
+            let mut frame = b"identicons\0\x01\x01\x01".to_vec();
             frame.extend_from_slice(&(namespace.len() as u64).to_be_bytes());
             frame.extend_from_slice(namespace);
             frame.extend_from_slice(&(seed.len() as u64).to_be_bytes());

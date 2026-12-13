@@ -3,8 +3,8 @@
 ## Unreleased
 
 - Derive a versioned SHA3-512 identity with explicit namespace and streaming
-  support. Default avatars now use visual v1. Re-derive stored identities
-  from their original seed bytes.
+  support. Default avatars use visual V1. Identity and visual derivation
+  use the `identicons` domain prefix.
 - Add a 27 × 27 dense profile, configurable mirroring and validated RGB8
   palettes for light and dark backgrounds.
 - Make the default library `no_std` and allocation-free. Enable output and

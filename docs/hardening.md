@@ -217,8 +217,9 @@ target and toolchain matrix.
 
 ## Release status
 
-The current formats require a breaking release. Derive stored identities
-again from their original seed bytes. Compare a recomputed full digest
+The unreleased V1 formats use the `identicons` domain prefix. Earlier
+pre-release fixtures are superseded; no compatibility mode is provided.
+Compare a recomputed full digest
 with a trusted digest to check that the seed and namespace match.
 Authentication requires a trusted reference or an authenticated
 protocol. An independent cryptographic and API review remains open.

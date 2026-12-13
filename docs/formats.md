@@ -6,7 +6,7 @@ The identity is the 64-byte output of FIPS 202 SHA3-512 on this byte stream:
 
 | Field | Encoding |
 | --- | --- |
-| Magic | ASCII `identicon` followed by one zero byte |
+| Magic | ASCII `identicons` followed by one zero byte |
 | Framing version | `01` |
 | Algorithm | `01` for SHA3-512 |
 | Domain | `01` for identity |
@@ -23,7 +23,7 @@ A numeric seed and its matching decimal byte string intentionally coincide.
 
 The Rust digest type fixes the algorithm and format. The byte and hex
 forms carry only the 64 digest bytes. Persist the format identifier
-`identicon-identity-v1-sha3-512` alongside them if another digest format
+`identicons-identity-v1-sha3-512` alongside them if another digest format
 might share the same storage. Hex formatting emits 128 lowercase ASCII
 digits. Parsing accepts either case and rejects any other representation.
 Import and parsing validate representation only.
@@ -37,7 +37,7 @@ and a 27 × 27 grid. The symmetry identifiers are 1 for left–right,
 For each block, hash the following fixed-length concatenation with
 SHA3-512:
 
-    ASCII "identicon", 00, 01, 01, domain, profile, symmetry, counter, identity[64]
+    ASCII "identicons", 00, 01, 01, domain, profile, symmetry, counter, identity[64]
 
 For patterns use domain 2 and counter 0. Read bits least significant
 first in each byte. Encode the left half including the centre column

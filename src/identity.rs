@@ -2,11 +2,11 @@ use core::{fmt, str::FromStr};
 
 use sha3::{Digest, Sha3_512};
 
-const IDENTITY_DOMAIN: &[u8] = b"identicon\0\x01\x01\x01";
+const IDENTITY_DOMAIN: &[u8] = b"identicons\0\x01\x01\x01";
 const HEX: &[u8; 16] = b"0123456789abcdef";
 const DIGEST_BYTES: usize = 64;
 
-/// A complete SHA3-512 digest under the Identicon identity v1 specification.
+/// A complete SHA3-512 digest under the identicons identity v1 specification.
 ///
 /// Digest equality compares all 64 bytes. A public digest does not authenticate
 /// its producer or conceal guessable input.
@@ -28,7 +28,7 @@ impl IdentityDigest {
         Self(state.finalize().into())
     }
 
-    /// Import bytes already known to use the Identicon identity v1 format.
+    /// Import bytes already known to use the identicons identity v1 format.
     ///
     /// The caller is responsible for authenticating the bytes if required.
     #[must_use]

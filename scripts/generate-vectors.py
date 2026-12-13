@@ -1,4 +1,4 @@
-"""Generate Identicon identity and visual vectors independently with hashlib."""
+"""Generate identicons identity and visual vectors independently with hashlib."""
 
 import argparse
 from hashlib import sha3_512
@@ -8,7 +8,7 @@ from struct import pack
 
 
 def identity(namespace, seed):
-    frame = b"identicon\0\1\1\1"
+    frame = b"identicons\0\1\1\1"
     frame += pack(">Q", len(namespace)) + namespace
     frame += pack(">Q", len(seed)) + seed
     return sha3_512(frame).digest()
@@ -22,7 +22,7 @@ def visual(profile, symmetry, dark, edge, margin, colors):
 
     def block(domain, counter):
         return sha3_512(
-            b"identicon\0\1\1"
+            b"identicons\0\1\1"
             + bytes((domain, profile, symmetry, counter))
             + digest
         ).digest()

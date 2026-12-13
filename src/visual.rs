@@ -5,7 +5,7 @@ use sha3::{Digest, Sha3_512};
 use crate::{IdentityDigest, palette};
 
 const MAX_GRID: usize = 27;
-const VISUAL_DOMAIN: &[u8] = b"identicon\0\x01\x01";
+const VISUAL_DOMAIN: &[u8] = b"identicons\0\x01\x01";
 
 /// A versioned binary visual format.
 #[derive(Clone, Copy, Debug, Default, PartialEq, Eq, Hash)]

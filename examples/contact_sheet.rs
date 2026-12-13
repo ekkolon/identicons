@@ -42,7 +42,7 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
                 for column in 0..count {
                     let seed = column.to_string();
                     let identity =
-                        IdentityDigest::in_namespace(b"identicon.contact-sheet", seed.as_bytes());
+                        IdentityDigest::in_namespace(b"identicons.contact-sheet", seed.as_bytes());
                     let icon = Identicon::with_config(identity, config);
                     let renderer = Renderer::new(&icon, layout)?;
                     let left = GAP + column * stride;
