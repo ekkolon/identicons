@@ -116,7 +116,7 @@ cargo install identicons-cli --locked
 identicon --seed alice -o alice.png
 ```
 
-See the [CLI documentation](https://github.com/ekkolon/identicon/tree/main/cli) for usage and configuration.
+See the [CLI documentation](https://github.com/ekkolon/identicons/tree/main/cli) for usage and configuration.
 
 ## Compatibility and security
 

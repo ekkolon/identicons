@@ -8,7 +8,7 @@ license = "MIT"
 readme = "README.md"
 keywords = ["identicon", "avatar", "png", "svg", "cli"]
 categories = ["command-line-utilities", "multimedia::images"]
-repository = "https://github.com/ekkolon/identicon"
+repository = "https://github.com/ekkolon/identicons"
 
 [[bin]]
 name = "identicon"

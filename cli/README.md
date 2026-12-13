@@ -96,8 +96,8 @@ images do not conceal guessable inputs. Avoid passing secrets as seeds;
 command-line arguments can also be exposed through shell history or process
 inspection.
 
-See the [V1 format specification](https://github.com/ekkolon/identicon/blob/main/docs/formats.md)
-and [security policy](https://github.com/ekkolon/identicon/blob/main/SECURITY.md).
+See the [V1 format specification](https://github.com/ekkolon/identicons/blob/main/docs/formats.md)
+and [security policy](https://github.com/ekkolon/identicons/blob/main/SECURITY.md).
 
 ## License
 

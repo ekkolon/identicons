@@ -13,7 +13,7 @@ license = "MIT"
 readme = "README.md"
 keywords = ["github", "identicon", "avatar", "png"]
 categories = ["multimedia::images", "no-std"]
-repository = "https://github.com/ekkolon/identicon"
+repository = "https://github.com/ekkolon/identicons"
 exclude = [".github/", "fuzz/", "cli/", "deny.toml"]
 
 [package.metadata.docs.rs]

@@ -1,7 +1,7 @@
 # Security policy
 
 Report suspected vulnerabilities privately through
-[GitHub security reporting](https://github.com/ekkolon/identicon/security/advisories/new)
+[GitHub security reporting](https://github.com/ekkolon/identicons/security/advisories/new)
 if enabled, or contact the maintainer at dev@nelsondominguez.de. Include
 the crate or commit version, enabled features, target platform, input
 conditions and impact. Keep real identifiers, keys and credentials out
