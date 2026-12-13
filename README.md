@@ -16,11 +16,12 @@ assert_eq!(icon.identity().as_bytes().len(), 64);
 ```
 
 Derive identities directly with `IdentityDigest::in_namespace` or
-`IdentityHasher`. Use `VisualConfig` to select the 27 × 27 dense format,
-mirroring, or a validated light, dark or custom palette. The default
-profile works at small avatar sizes. Display the dense profile at 64 px
-or larger for clearer cell edges. Raster layouts
-preserve square cells and reject dimensions that would erase any cell.
+`IdentityHasher`. The two visual format v1 profiles are `AvatarV1` (15 × 15)
+and `DenseV1` (27 × 27). Use `VisualConfig` to select a profile, mirroring,
+or a validated light, dark or custom palette. Choose the default avatar
+for small sizes and display the dense profile at 64 px or larger for
+clearer cell edges. Raster layouts preserve square cells and reject
+dimensions that would erase any cell.
 Use `Pattern` for grids and rows without rendering.
 
 ## Features

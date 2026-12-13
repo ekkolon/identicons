@@ -178,10 +178,13 @@ impl<'a> Renderer<'a> {
         let (top, output) = output.split_at_mut(stride * self.origin);
         let (image, bottom) = output.split_at_mut(band_len * self.icon.pattern().grid());
         self.paint_repeat(top, 0);
-        for (index, band) in image.chunks_exact_mut(band_len).enumerate() {
-            self.paint_repeat(band, self.origin + index * self.pitch);
+        for (band, &bits) in image
+            .chunks_exact_mut(band_len)
+            .zip(self.icon.pattern().rows())
+        {
+            self.paint_repeat(band, bits);
         }
-        self.paint_repeat(bottom, self.edge as usize - 1);
+        self.paint_repeat(bottom, 0);
     }
 
     /// Render an entire image into a newly allocated RGB8 buffer.
@@ -196,12 +199,12 @@ impl<'a> Renderer<'a> {
         Ok(output)
     }
 
-    fn paint_repeat(&self, band: &mut [u8], row: usize) {
+    fn paint_repeat(&self, band: &mut [u8], bits: u32) {
         let stride = self.rgb_row_len();
         let Some((first, rest)) = band.split_at_mut_checked(stride) else {
             return;
         };
-        self.paint_row(row, first);
+        self.paint_bits(bits, first);
         for output in rest.chunks_exact_mut(stride) {
             output.copy_from_slice(first);
         }
@@ -214,19 +217,24 @@ impl<'a> Renderer<'a> {
             .and_then(|inner| cells.get(inner / self.pitch))
             .copied()
             .unwrap_or_default();
+        self.paint_bits(bits, output);
+    }
+
+    fn paint_bits(&self, bits: u32, output: &mut [u8]) {
         let bg = self.icon.background();
         if bits == 0 {
             fill(output, bg);
             return;
         }
         let span = self.pitch * 3;
+        let cells = self.icon.pattern().grid();
         let (left, output) = output.split_at_mut(self.origin * 3);
-        let (image, right) = output.split_at_mut(cells.len() * span);
+        let (image, right) = output.split_at_mut(cells * span);
         fill(left, bg);
         fill(right, bg);
 
         // A cell run can reuse the same paint colour across a contiguous span.
-        let mut remaining = cells.len();
+        let mut remaining = cells;
         let mut bits = bits;
         let mut image = image;
         while remaining != 0 {
@@ -296,19 +304,18 @@ impl<'a> Renderer<'a> {
             allocate(self.rgb_row_len()).map_err(|err| PngError(PngIssue::Scanline(err)))?;
         let mut writer = encoder.write_header().map_err(PngError::encode)?;
         let mut stream = writer.stream_writer().map_err(PngError::encode)?;
-        let mut previous = None;
-        for y in 0..self.edge as usize {
-            let band = y
-                .checked_sub(self.origin)
-                .map(|inside| inside / self.pitch)
-                .filter(|&index| index < self.icon.pattern().grid());
-            if y == 0 || band != previous {
-                self.paint_row(y, &mut row);
-                previous = band;
+        let cells = self.icon.pattern().rows();
+        let bottom = self.edge as usize - self.origin - cells.len() * self.pitch;
+        let bands = core::iter::once((0, self.origin))
+            .chain(cells.iter().map(|&bits| (bits, self.pitch)))
+            .chain(core::iter::once((0, bottom)));
+        for (bits, repeat) in bands.filter(|&(_, repeat)| repeat != 0) {
+            self.paint_bits(bits, &mut row);
+            for _ in 0..repeat {
+                stream
+                    .write_all(&row)
+                    .map_err(|err| PngError(PngIssue::Io(err)))?;
             }
-            stream
-                .write_all(&row)
-                .map_err(|err| PngError(PngIssue::Io(err)))?;
         }
         stream.finish().map_err(PngError::encode)?;
         writer.finish().map_err(PngError::encode)
@@ -341,6 +348,11 @@ impl Identicon {
 }
 
 fn fill(output: &mut [u8], color: [u8; 3]) {
+    let [red, green, blue] = color;
+    if red == green && green == blue {
+        output.fill(red);
+        return;
+    }
     for pixel in output.chunks_exact_mut(3) {
         pixel.copy_from_slice(&color);
     }

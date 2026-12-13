@@ -22,9 +22,9 @@ fuzz_target!(|bytes: &[u8]| {
 
     let config = VisualConfig {
         profile: if flags & 1 == 0 {
-            VisualProfile::AvatarV2
+            VisualProfile::AvatarV1
         } else {
-            VisualProfile::DenseV2
+            VisualProfile::DenseV1
         },
         symmetry: match (flags >> 1) & 3 {
             0 => Symmetry::Horizontal,

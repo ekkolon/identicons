@@ -12,11 +12,11 @@ const VISUAL_DOMAIN: &[u8] = b"identicon\0\x01\x01";
 #[non_exhaustive]
 #[repr(u8)]
 pub enum VisualProfile {
-    /// Visual format v2 with a 15 × 15 grid.
+    /// Visual format v1 with a 15 × 15 grid.
     #[default]
-    AvatarV2 = 1,
-    /// Visual format v2 with a 27 × 27 grid for larger display sizes.
-    DenseV2 = 2,
+    AvatarV1 = 1,
+    /// Visual format v1 with a 27 × 27 grid for larger display sizes.
+    DenseV1 = 2,
 }
 
 impl VisualProfile {
@@ -24,8 +24,8 @@ impl VisualProfile {
     #[must_use]
     pub const fn grid(self) -> usize {
         match self {
-            Self::AvatarV2 => 15,
-            Self::DenseV2 => 27,
+            Self::AvatarV1 => 15,
+            Self::DenseV1 => 27,
         }
     }
 }
@@ -52,13 +52,13 @@ pub struct Palette<'a> {
 }
 
 impl Palette<'static> {
-    /// The frozen light-background palette included in visual format v2.
+    /// The frozen light-background palette included in visual format v1.
     pub const LIGHT: Self = Self {
         colors: &palette::COLORS,
         background: [240; 3],
     };
 
-    /// The frozen dark-background palette included in visual format v2.
+    /// The frozen dark-background palette included in visual format v1.
     pub const DARK: Self = Self {
         colors: &palette::DARK_COLORS,
         background: [24; 3],
@@ -150,7 +150,7 @@ pub struct VisualConfig<'a> {
 impl Default for VisualConfig<'_> {
     fn default() -> Self {
         Self {
-            profile: VisualProfile::AvatarV2,
+            profile: VisualProfile::AvatarV1,
             symmetry: Symmetry::Horizontal,
             palette: Palette::LIGHT,
         }
@@ -209,8 +209,12 @@ impl Pattern {
     /// Iterate over the rows from top to bottom and cells from left to right.
     #[must_use = "cell values are produced by iterating"]
     pub fn cells(&self) -> impl ExactSizeIterator<Item = bool> + '_ {
-        let grid = self.grid();
-        (0..grid * grid).map(move |cell| self.is_filled(cell / grid, cell % grid))
+        Cells {
+            rows: self.rows().iter(),
+            width: self.grid(),
+            bits: 0,
+            columns_left: 0,
+        }
     }
 
     /// Return whether a cell is filled. Out-of-range positions return false.
@@ -225,19 +229,44 @@ impl Pattern {
     ///
     /// Returns an error if the output writer rejects text.
     pub fn write_ascii(&self, output: &mut impl Write) -> fmt::Result {
-        for row in 0..self.grid() {
+        for &bits in self.rows() {
             for column in 0..self.grid() {
-                output.write_char(if self.is_filled(row, column) {
-                    '#'
-                } else {
-                    '.'
-                })?;
+                output.write_char(if bits & (1 << column) == 0 { '.' } else { '#' })?;
             }
             output.write_char('\n')?;
         }
         Ok(())
     }
 }
+
+struct Cells<'a> {
+    rows: core::slice::Iter<'a, u32>,
+    width: usize,
+    bits: u32,
+    columns_left: usize,
+}
+
+impl Iterator for Cells<'_> {
+    type Item = bool;
+
+    fn next(&mut self) -> Option<bool> {
+        if self.columns_left == 0 {
+            self.bits = *self.rows.next()?;
+            self.columns_left = self.width;
+        }
+        let filled = self.bits & 1 != 0;
+        self.bits >>= 1;
+        self.columns_left -= 1;
+        Some(filled)
+    }
+
+    fn size_hint(&self) -> (usize, Option<usize>) {
+        let len = self.rows.len() * self.width + self.columns_left;
+        (len, Some(len))
+    }
+}
+
+impl ExactSizeIterator for Cells<'_> {}
 
 /// A full identity alongside a resolved visual representation.
 ///

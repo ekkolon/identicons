@@ -3,7 +3,7 @@
 ## Unreleased
 
 - Derive a versioned SHA3-512 identity with explicit namespace and streaming
-  support. Default avatars now use visual v2. Re-derive stored identities
+  support. Default avatars now use visual v1. Re-derive stored identities
   from their original seed bytes.
 - Add a 27 × 27 dense profile, configurable mirroring and validated RGB8
   palettes for light and dark backgrounds.

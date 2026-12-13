@@ -52,7 +52,7 @@ fn hash_comparison() {
             hasher.finalize_xof().read(&mut output);
             output
         });
-        measure("v2 avatar end to end", count, || {
+        measure("V1 avatar end to end", count, || {
             Identicon::from_seed(black_box(&seed))
         });
     }
@@ -60,7 +60,7 @@ fn hash_comparison() {
 
 fn rendering() {
     let identity = IdentityDigest::from_seed(b"alice");
-    for profile in [VisualProfile::AvatarV2, VisualProfile::DenseV2] {
+    for profile in [VisualProfile::AvatarV1, VisualProfile::DenseV1] {
         let config = VisualConfig {
             profile,
             ..VisualConfig::default()

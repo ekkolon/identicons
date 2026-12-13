@@ -37,11 +37,11 @@ fn qualify(profile: VisualProfile) {
 
     for n in 0..SAMPLES {
         let seed = n.to_be_bytes();
-        let digest = IdentityDigest::in_namespace(b"distribution-v2", &seed);
+        let digest = IdentityDigest::in_namespace(b"distribution-v1", &seed);
         let icon = Identicon::with_config(digest, config);
         let pattern = *icon.pattern();
         let changed =
-            IdentityDigest::in_namespace(b"distribution-v2", &(n ^ (1 << 31)).to_be_bytes());
+            IdentityDigest::in_namespace(b"distribution-v1", &(n ^ (1 << 31)).to_be_bytes());
         let changed_icon = Identicon::with_config(changed, config);
         let avalanche = weight(&pattern, changed_icon.pattern(), mask);
         avalanche_hist[avalanche as usize] += 1;
@@ -123,6 +123,6 @@ fn qualify(profile: VisualProfile) {
 #[test]
 #[ignore = "extended deterministic statistical qualification"]
 fn distribution_regression() {
-    qualify(VisualProfile::AvatarV2);
-    qualify(VisualProfile::DenseV2);
+    qualify(VisualProfile::AvatarV1);
+    qualify(VisualProfile::DenseV1);
 }

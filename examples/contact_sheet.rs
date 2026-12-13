@@ -16,8 +16,8 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
         .map_or_else(|| PathBuf::from("target/contact-sheets"), PathBuf::from);
     fs::create_dir_all(&output)?;
     for (profile, name) in [
-        (VisualProfile::AvatarV2, "avatar"),
-        (VisualProfile::DenseV2, "dense"),
+        (VisualProfile::AvatarV1, "avatar"),
+        (VisualProfile::DenseV1, "dense"),
     ] {
         for (palette, theme) in [(Palette::LIGHT, "light"), (Palette::DARK, "dark")] {
             let config = VisualConfig {

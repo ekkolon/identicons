@@ -91,3 +91,21 @@ fn odd_layout_and_late_io_failure() {
 
     assert!(renderer.write_png(Limited(png.len() - 3)).is_err());
 }
+
+#[test]
+fn png_bands_cover_images_without_a_top_margin() {
+    let icon = Identicon::from_seed(b"no-top-margin");
+    for edge in [15, 16] {
+        let renderer = Renderer::new(&icon, identicon::Layout::new(edge, 0).unwrap()).unwrap();
+        let mut png = Vec::new();
+        renderer.write_png(&mut png).unwrap();
+
+        let mut reader = png::Decoder::new(std::io::Cursor::new(png))
+            .read_info()
+            .unwrap();
+        let mut rgb = vec![0; renderer.rgb_len()];
+        let info = reader.next_frame(&mut rgb).unwrap();
+        assert_eq!((info.width, info.height), (edge, edge));
+        assert_eq!(rgb, renderer.render_rgb().unwrap());
+    }
+}

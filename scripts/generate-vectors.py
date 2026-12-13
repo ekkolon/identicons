@@ -74,7 +74,7 @@ def vectors():
     )
     return {
         "identity-v1.hex": "".join(identity(*entry).hex() + "\n" for entry in inputs),
-        "visual-v2.hex": "".join(
+        "visual-v1.hex": "".join(
             visual(*entry, dark if entry[2] else light) + "\n" for entry in fixtures
         ),
     }

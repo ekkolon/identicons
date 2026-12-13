@@ -28,11 +28,12 @@ might share the same storage. Hex formatting emits 128 lowercase ASCII
 digits. Parsing accepts either case and rejects any other representation.
 Import and parsing validate representation only.
 
-## Visual format v2
+## Visual format v1
 
-The named profiles `AvatarV2` and `DenseV2` have wire identifiers 1 and
-2 and square grids of 15 and 27 cells respectively. The symmetry
-identifiers are 1 for left–right, 2 for top–bottom and 3 for none.
+Both profiles use visual format version 1. `AvatarV1` uses profile
+identifier 1 and a 15 × 15 grid. `DenseV1` uses profile identifier 2
+and a 27 × 27 grid. The symmetry identifiers are 1 for left–right,
+2 for top–bottom and 3 for none.
 For each block, hash the following fixed-length concatenation with
 SHA3-512:
 

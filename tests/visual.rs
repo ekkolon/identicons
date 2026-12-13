@@ -8,18 +8,18 @@ use sha3::{Digest, Sha3_512};
 #[test]
 fn independent_pixel_vectors() {
     use Symmetry::{Horizontal, None, Vertical};
-    use VisualProfile::{AvatarV2, DenseV2};
+    use VisualProfile::{AvatarV1, DenseV1};
 
     let identity = IdentityDigest::in_namespace(b"example.test", b"\0alice\xff");
     let fixtures = [
-        (AvatarV2, Horizontal, Palette::LIGHT, 16, 0),
-        (AvatarV2, Vertical, Palette::DARK, 32, 1),
-        (AvatarV2, None, Palette::LIGHT, 64, 4),
-        (DenseV2, Horizontal, Palette::LIGHT, 128, 5),
-        (DenseV2, Vertical, Palette::DARK, 420, 30),
-        (DenseV2, None, Palette::DARK, 79, 2),
+        (AvatarV1, Horizontal, Palette::LIGHT, 16, 0),
+        (AvatarV1, Vertical, Palette::DARK, 32, 1),
+        (AvatarV1, None, Palette::LIGHT, 64, 4),
+        (DenseV1, Horizontal, Palette::LIGHT, 128, 5),
+        (DenseV1, Vertical, Palette::DARK, 420, 30),
+        (DenseV1, None, Palette::DARK, 79, 2),
     ];
-    let vectors = include_str!("visual-v2.hex");
+    let vectors = include_str!("visual-v1.hex");
     assert_eq!(vectors.lines().count(), fixtures.len());
     for ((profile, symmetry, palette, edge, margin), expected) in
         fixtures.into_iter().zip(vectors.lines())
@@ -41,7 +41,7 @@ fn independent_pixel_vectors() {
 
 #[test]
 fn layouts_preserve_cells_and_png_scanline_geometry() {
-    for profile in [VisualProfile::AvatarV2, VisualProfile::DenseV2] {
+    for profile in [VisualProfile::AvatarV1, VisualProfile::DenseV1] {
         let grid = profile.grid();
         for symmetry in [Symmetry::Horizontal, Symmetry::Vertical, Symmetry::None] {
             for id in [0_u64, 1, 23, u64::MAX] {
@@ -205,4 +205,30 @@ fn svg_paths_match_raster_and_propagate_writer_error() {
     let mut expected = vec![0; renderer.rgb_len()];
     renderer.render_rgb_into(&mut expected).unwrap();
     assert_eq!(rasterized, expected);
+}
+
+#[test]
+fn cell_iterator_keeps_exact_length_when_skipping_rows() {
+    for profile in [VisualProfile::AvatarV1, VisualProfile::DenseV1] {
+        let icon = Identicon::with_config(
+            IdentityDigest::from_seed(b"iterator"),
+            VisualConfig {
+                profile,
+                ..VisualConfig::default()
+            },
+        );
+        let pattern = icon.pattern();
+        let width = pattern.grid();
+        let mut cells = pattern.cells();
+
+        assert_eq!(cells.len(), width * width);
+        assert_eq!(cells.nth(width), Some(pattern.is_filled(1, 0)));
+        assert_eq!(cells.len(), width * (width - 1) - 1);
+        assert_eq!(
+            cells.by_ref().last(),
+            Some(pattern.is_filled(width - 1, width - 1))
+        );
+        assert_eq!(cells.len(), 0);
+        assert_eq!(cells.next(), None);
+    }
 }

@@ -68,14 +68,25 @@ the median and minimum/maximum of five samples after 100 untimed
 operations. It covers seeds from empty to 1 MiB and both profiles at
 32, 64, 128 and 420 px.
 
-| Operation | Measured median |
-| --- | ---: |
-| Framed SHA3-512 identity, 16-byte seed | 0.31 µs |
-| Default avatar, 16-byte seed through identity and visual derivation | 1.57 µs |
-| Avatar visual from a precomputed identity, 64 colours | 1.22 µs |
-| Avatar visual from a precomputed identity, one colour | 0.63 µs |
-| Default avatar RGB8 into a caller-owned buffer, 420 px | 6.24 µs |
-| Default avatar PNG into a newly allocated buffer, 420 px | 83.85 µs |
+The digest and end-to-end avatar medians were 0.31 µs and 1.57 µs
+for a 16-byte seed. Visual derivation from a precomputed identity
+measured 1.22 µs with the default palette and 0.63 µs with one colour.
+
+The rendering comparison used separate release binaries pinned to
+one CPU, run in before–after–after–before order. Each column reports
+the median of its two run medians.
+
+| Operation | Before | V1 implementation |
+| --- | ---: | ---: |
+| Walk all avatar cells | 331 ns | 64 ns |
+| Walk all dense cells | 1,114 ns | 197 ns |
+| Avatar RGB8 into caller-owned buffer, 64 px | 605 ns | 527 ns |
+| Avatar RGB8 into caller-owned buffer, 420 px | 6.06 µs | 5.67 µs |
+| Dense RGB8 into caller-owned buffer, 420 px | 7.64 µs | 6.59 µs |
+| Avatar PNG into a newly allocated buffer, 420 px | 88 µs | 79 µs |
+
+The 420 px PNG samples overlapped across runs. Cell iteration and
+the smaller RGB8 render showed more consistent improvements.
 
 A one-entry palette always selects its only colour, so visual derivation
 can skip the colour hash for that configuration.
@@ -112,10 +123,10 @@ guarantee. The simulations use [Machado, Oliveira and Fernandes' model](https://
 
 The 50,000-seed deterministic sample per mirrored profile found no
 exact shape or image duplicates. Average independent-cell density was
-59.982 of 120 and 189.033 of 378. Flipping one input bit changed an
-average of 60.002 and 189.058 independent cells. The minimum visibly
+60.071 of 120 and 188.989 of 378. Flipping one input bit changed an
+average of 59.998 and 189.057 independent cells. The minimum visibly
 weighted Hamming distance in the sampled comparison windows was
-66/225 and 281/729 respectively. That proxy does not measure human
+64/225 and 275/729 respectively. That proxy does not measure human
 perception. The finite sample cannot establish security or replace the
 analytical pair probabilities.
 
