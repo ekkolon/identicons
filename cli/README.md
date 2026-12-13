@@ -1,7 +1,11 @@
-# identicons-cli
+# identicon
 
-Generate deterministic avatars offline with the `identicon` executable,
-powered by the [identicons](https://crates.io/crates/identicons) library.
+Generate deterministic, GitHub-inspired avatars from numeric IDs, text or
+files. A command-line tool powered by the
+[`identicons`](https://crates.io/crates/identicons) Rust library. All generation
+runs locally without network access.
+
+[crates.io](https://crates.io/crates/identicons-cli) · [Library documentation](https://docs.rs/identicons)
 
 ## Installation
 
@@ -11,26 +15,90 @@ Requires Rust 1.85 or later.
 cargo install identicons-cli --locked
 ```
 
-## Usage
+## Quick start
 
 ```sh
-identicon 583231
 identicon --seed alice -o alice.png
-identicon --seed-file image.dat --namespace example.assets --size 128 \
-  --format png-indexed --compression compact -o avatar.png
-identicon --seed alice --format svg -o -
-identicon --seed alice --info
-identicon --help
 ```
 
-Supply exactly one numeric ID, UTF-8 seed, or regular seed file. Select
-a visual profile, symmetry, palette, size, margin and output format
-using the options listed by `--help`. Named files are staged before
-publication; `--in-place` explicitly requests direct file output.
+By default, the tool generates a 420 × 420 PNG with a mirrored 15 × 15 grid
+and a light background.
 
-The avatar is a display hint, not authentication. Compare the full identity
-digest with a trusted reference for integrity checks.
+## Input
 
-Exit status: 0 success, 1 I/O or runtime failure, 2 invalid usage.
+Supply exactly one input source:
 
-Licensed under MIT.
+| Input | Example |
+| --- | --- |
+| Unsigned 64-bit numeric ID | `identicon 583231` |
+| UTF-8 text | `identicon --seed alice` |
+| Bytes from a regular file | `identicon --seed-file image.dat` |
+
+File inputs are hashed incrementally. Numeric IDs are converted to canonical
+decimal text. Use `--namespace` to distinguish identifiers from different
+applications or purposes.
+
+Without `-o`, the output is named `<ID>.png` for numeric IDs or `identicon.png`
+for text and file inputs. SVG output uses the `.svg` extension instead.
+
+## Customize the image
+
+```sh
+identicon --seed alice --namespace example.profiles \
+  --profile dense --theme dark --size 128 -o alice.png
+```
+
+| Option | Values or behavior |
+| --- | --- |
+| `--profile` | `avatar` (15 × 15, default), `dense` (27 × 27) |
+| `--symmetry` | `horizontal` (default), `vertical`, `none` |
+| `--theme` | `light` (default), `dark` |
+| `--size` | Square edge in pixels; default 420, maximum 8192 |
+| `--margin` | Minimum margin in pixels; scaled by default |
+| `--format` | `png` (default), `png-indexed`, `svg` |
+| `--compression` | `fast` (default), `compact`; PNG only |
+| `--foreground` | Comma-separated RGB hex palette |
+| `--background` | RGB hex background |
+
+Custom palettes require 1, 2, 4, 8, 16, 32 or 64 unique foreground colours,
+each with at least 3:1 contrast against the background. Quote colours with
+`#` when using a shell. The image must be large enough to fit every grid cell.
+
+## Output and scripting
+
+```sh
+# Stream SVG to stdout
+identicon --seed alice --format svg -o -
+
+# Write a one-bit indexed PNG with compact compression
+identicon --seed alice --format png-indexed --compression compact -o alice.png
+
+# Inspect the full SHA3-512 digest, foreground colour and grid
+identicon --seed alice --info
+```
+
+Use `-o FILE` to choose a destination. Named files are staged beside the
+destination and published only after encoding succeeds. Use `--in-place` only
+when direct output is intended, such as writing through a symlink.
+
+`--info` writes no image unless a named output is also supplied. It cannot be
+combined with `-o -`. PNG output to an interactive terminal is refused;
+redirect it or write to a file.
+
+Exit codes: `0` success, `1` runtime or I/O error, `2` invalid usage.
+Run `identicon --help` for the full argument reference.
+
+## Security
+
+Identicons are visual hints, not authentication. Compare the full identity
+digest with a trusted reference when checking integrity. Public digests and
+images do not conceal guessable inputs. Avoid passing secrets as seeds;
+command-line arguments can also be exposed through shell history or process
+inspection.
+
+See the [V1 format specification](https://github.com/ekkolon/identicon/blob/main/docs/formats.md)
+and [security policy](https://github.com/ekkolon/identicon/blob/main/SECURITY.md).
+
+## License
+
+[MIT](LICENSE).

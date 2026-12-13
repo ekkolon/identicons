@@ -1,15 +1,18 @@
 # identicons
 
-Generate deterministic, GitHub-inspired avatars from bytes. The Rust library
-derives a 64-byte SHA3-512 digest and renders it as a two-colour grid. The same
-seed, namespace, and visual settings produce the same pixels.
+Deterministic identicon generation for Rust. Turn arbitrary bytes into
+GitHub-inspired geometric avatars without a network connection.
 
-The core is `no_std` and allocation-free. Enable PNG or SVG output as needed,
-or render RGB8 pixels into a buffer you provide.
+[crates.io](https://crates.io/crates/identicons) · [API documentation](https://docs.rs/identicons) · [Command-line tool](https://crates.io/crates/identicons-cli)
+
+- Allocation-free `no_std` core with no default Cargo features.
+- SHA3-512 identity digests, with optional application namespaces.
+- Configurable grid, symmetry, palette and image dimensions.
+- RGB8 rendering into caller-owned buffers; optional streaming PNG and SVG output.
 
 ## Quick start
 
-Requires Rust 1.85 or later. Add the crate from crates.io:
+Requires Rust 1.85 or later. Enable PNG output for this example:
 
 ```sh
 cargo add identicons --features png
@@ -30,8 +33,8 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
 ## Customize an avatar
 
 Use `VisualConfig` to choose a profile, symmetry, and palette. `AvatarV1`
-uses a 15 × 15 grid and fits small avatars. `DenseV1` uses a 27 × 27 grid
-and is easier to distinguish at 64 pixels or larger.
+uses a 15 × 15 grid for compact avatars. `DenseV1` uses a 27 × 27 grid
+for greater visual capacity; larger display sizes help preserve its detail.
 
 This example uses a dark palette and a namespaced seed. It writes pixels
 into a caller-owned buffer and works with no Cargo features enabled.
@@ -63,9 +66,26 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
 - **Colour.** Use `Palette::LIGHT`, `Palette::DARK`, or `Palette::new` with
   1, 2, 4, 8, 16, 32, or 64 unique RGB colours. Each foreground must meet
   the 3:1 contrast threshold against the background.
-- **Output.** Read packed rows or iterate cells through `Pattern`. RGB8
-  pixels are tightly packed in row-major order. Use `rgb_len()` or
-  `rgb_row_len()` to size a buffer for the full image or a single row.
+- **Output.** Read packed pattern rows or iterate cells through `Pattern`.
+  RGB8 pixels are tightly packed in row-major order. Use `Renderer::rgb_len`
+  or `Renderer::rgb_row_len` to size a buffer for the full image or one row.
+
+## Identity digests
+
+Use `IdentityDigest` when you need the full 64-byte fingerprint independently
+of the avatar. Namespaces separate inputs belonging to different applications
+or purposes. Neither the seed nor the namespace is normalized.
+
+```rust
+use identicons::IdentityDigest;
+
+let digest = IdentityDigest::in_namespace(b"example.profiles", b"alice");
+let bytes = digest.as_bytes();
+assert_eq!(bytes.len(), 64);
+```
+
+For inputs with a known byte length, `IdentityHasher` supports incremental
+hashing without buffering the entire input.
 
 ## Cargo features
 
@@ -80,46 +100,41 @@ caller-owned buffers.
 | `png` | Streaming RGB8 and one-bit indexed PNG, including `std` |
 | `svg` | Streaming SVG to `core::fmt::Write` without heap allocation |
 
-RGB8 is the default PNG encoding. Use `PngFormat::Indexed1` with
-`Renderer::to_png` to pack the two colours into one bit per pixel.
-Both encodings produce the same decoded RGB pixels.
-`Renderer::write_png_with_options` lets you select the encoding and
-choose between fast and compact compression.
+Use `Identicon::write_png` or `Renderer::write_png` to encode directly into
+an `std::io::Write` destination. For a smaller pixel representation, pass
+`PngFormat::Indexed1` to `Renderer::to_png`. Both RGB8 and one-bit indexed PNG
+decode to the same RGB pixels. `Renderer::write_png_with_options` also
+allows choosing fast or compact compression.
 
 ## Command line
 
-The [command-line tool](https://crates.io/crates/identicons-cli) is a separate crate, `identicons-cli`,
-which installs the `identicon` executable.
+The separate [`identicons-cli`](https://crates.io/crates/identicons-cli) crate
+installs the `identicon` executable. It is not a library feature or dependency.
 
 ```sh
 cargo install identicons-cli --locked
-
 identicon --seed alice -o alice.png
-identicon --seed-file image.dat --namespace example.assets --size 128 \
-  --format png-indexed --compression compact -o avatar.png
-identicon --help
 ```
 
-Use a numeric ID, `--seed` for UTF-8 text, or `--seed-file` for bytes
-from a regular file. Use `-o -` to stream to stdout or `--info` to inspect
-the digest, colour, and grid. Named files are staged beside the
-destination and published after encoding succeeds. Use `--in-place`
-for direct writes through a symlink or to a special file.
+See the [CLI documentation](https://github.com/ekkolon/identicon/tree/main/cli) for usage and configuration.
 
 ## Compatibility and security
 
-The [V1 format specification](docs/formats.md) defines the byte framing and
-the mapping to pixels. Seeds and namespaces are used exactly as supplied,
-with no text normalization. The namespace affects the digest. The visual
-profile, palette, symmetry, and layout affect the image. Encoder versions
-and compression settings can change PNG file bytes while preserving pixels.
+The [V1 format specification](docs/formats.md) defines the identity framing
+and visual mapping. Identical seed, namespace, visual settings and layout
+produce identical pixels. PNG encoder versions and compression settings may
+change the encoded file bytes without changing those pixels.
 
-The avatar is a display hint. For an integrity check, compare the full
-`IdentityDigest` with a trusted reference. Hashing a guessable seed leaves
-it vulnerable to guessing. Use an opaque identifier when the original
-input should stay private. [Security policy](SECURITY.md)
+**An identicon is a visual hint, not proof of identity.** Different inputs
+can produce the same image, and similar images can be mistaken for one another.
+For integrity checks, compare the full `IdentityDigest` with a trusted reference.
+SHA3-512 does not conceal guessable inputs; use opaque identifiers rather than
+sensitive or predictable personal data. Do not use these digests for password
+storage or authentication.
 
-## Development
+See the [security policy](SECURITY.md) and [collision model](docs/formats.md#collision-model) for details and vulnerability reporting.
+
+## Development and license
 
 ```sh
 cargo test --workspace --locked --all-features
