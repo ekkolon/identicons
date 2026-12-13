@@ -8,7 +8,11 @@
 
 use std::io::Write;
 
+mod identity;
 mod palette;
+
+#[doc(inline)]
+pub use identity::{IdentityDigest, IdentityHasher, ParseIdentityError, SeedLengthError};
 
 /// Stable domain for version 1 seed derivation.
 pub const DOMAIN: &str = "ekkolon identicon visual identity v1";
