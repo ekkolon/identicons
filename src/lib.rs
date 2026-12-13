@@ -14,6 +14,13 @@ mod palette;
 pub const DOMAIN: &str = "ekkolon identicon visual identity v1";
 /// Edge length of the image, in pixels.
 pub const IMAGE_SIZE: usize = 420;
+
+// PNG dimensions are u32; enforce the conversion's range at compile time.
+#[allow(clippy::cast_possible_truncation)]
+const PNG_SIZE: u32 = {
+    assert!(IMAGE_SIZE <= u32::MAX as usize);
+    IMAGE_SIZE as u32
+};
 /// Number of cells per row and column.
 pub const GRID: usize = 15;
 /// Blank border around the grid, in pixels.
@@ -153,8 +160,7 @@ impl Identicon {
     ///
     /// Returns PNG encoding or writer errors.
     pub fn write_png<W: Write>(&self, w: W) -> Result<(), png::EncodingError> {
-        let size = u32::try_from(IMAGE_SIZE).expect("fixed image dimension fits u32");
-        let mut encoder = png::Encoder::new(w, size, size);
+        let mut encoder = png::Encoder::new(w, PNG_SIZE, PNG_SIZE);
         encoder.set_color(png::ColorType::Rgb);
         encoder.set_depth(png::BitDepth::Eight);
         let mut writer = encoder.write_header()?;
