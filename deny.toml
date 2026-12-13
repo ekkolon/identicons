@@ -13,6 +13,11 @@ allow = ["Apache-2.0", "MIT", "Zlib"]
 name = "libfuzzer-sys"
 allow = ["NCSA"]
 
+# Unicode character tables used by Clap's derive tooling.
+[[licenses.exceptions]]
+name = "unicode-ident"
+allow = ["Unicode-3.0"]
+
 [bans]
 multiple-versions = "warn"
 wildcards = "deny"

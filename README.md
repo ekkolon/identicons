@@ -88,7 +88,7 @@ choose between fast and compact compression.
 
 ## Command line
 
-The [command-line tool](cli/README.md) is a separate crate, `identicons-cli`,
+The [command-line tool](https://crates.io/crates/identicons-cli) is a separate crate, `identicons-cli`,
 which installs the `identicon` executable.
 
 ```sh
