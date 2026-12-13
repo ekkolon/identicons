@@ -30,10 +30,8 @@ std = ["alloc"]
 png = ["std", "dep:png"]
 svg = []
 cli = ["png"]
-legacy-v1 = ["alloc", "dep:blake3"]
 
 [dependencies]
-blake3 = { version = "1.8", default-features = false, features = ["pure"], optional = true }
 png = { version = "0.18", default-features = false, optional = true }
 sha3 = { version = "0.12", default-features = false }
 
@@ -44,7 +42,7 @@ shake = { version = "0.1", default-features = false }
 [[bench]]
 name = "operations"
 harness = false
-required-features = ["png", "svg", "legacy-v1"]
+required-features = ["png", "svg"]
 
 [profile.release]
 lto = "fat"

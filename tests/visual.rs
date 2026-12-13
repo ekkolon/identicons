@@ -206,16 +206,3 @@ fn svg_paths_match_raster_and_propagate_writer_error() {
     renderer.render_rgb_into(&mut expected).unwrap();
     assert_eq!(rasterized, expected);
 }
-
-#[cfg(feature = "legacy-v1")]
-#[test]
-fn legacy_pixels_match_the_pre_migration_branch() {
-    let ids = [0, 1, 2, 23];
-    let vectors = include_str!("visual-v1.hex");
-    assert_eq!(vectors.lines().count(), ids.len());
-    for (id, expected) in ids.into_iter().zip(vectors.lines()) {
-        let pixels = identicon::legacy_v1::Identicon::from_user_id(id).render_rgb();
-        let digest = IdentityDigest::from_bytes(Sha3_512::digest(pixels).into());
-        assert_eq!(digest.to_hex(), expected.as_bytes());
-    }
-}

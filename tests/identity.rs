@@ -73,3 +73,43 @@ fn invalid_inputs_and_recoverable_update_error() {
     hasher.update(b"bc").unwrap();
     assert_eq!(hasher.finalize(), Ok(IdentityDigest::from_seed(b"abc")));
 }
+
+#[test]
+fn streaming_integrity_across_sponge_boundaries() {
+    // SHA3-512 absorbs 72 bytes per block. Vary both framed fields and
+    // chunk boundaries so that the namespace and seed cross that boundary.
+    const SIZES: [usize; 7] = [0, 1, 71, 72, 73, 143, 144];
+    for namespace_len in SIZES {
+        let namespace = [0xa5; 145];
+        let namespace = &namespace[..namespace_len];
+        for seed_len in SIZES {
+            let seed = [0x5a; 145];
+            let seed = &seed[..seed_len];
+            let mut frame = b"identicon\0\x01\x01\x01".to_vec();
+            frame.extend_from_slice(&(namespace.len() as u64).to_be_bytes());
+            frame.extend_from_slice(namespace);
+            frame.extend_from_slice(&(seed.len() as u64).to_be_bytes());
+            frame.extend_from_slice(seed);
+            let trusted = IdentityDigest::from_bytes(Sha3_512::digest(frame).into());
+
+            assert_eq!(IdentityDigest::in_namespace(namespace, seed), trusted);
+            for chunk_size in [1, 17, 71, 72, 73] {
+                let mut hasher = IdentityHasher::new(namespace, seed_len as u64);
+                for chunk in seed.chunks(chunk_size) {
+                    hasher.update(chunk).unwrap();
+                }
+                assert_eq!(hasher.finalize(), Ok(trusted));
+            }
+            if let Some(first) = seed.first() {
+                let mut altered = seed.to_vec();
+                altered[0] = first ^ 1;
+                assert_ne!(IdentityDigest::in_namespace(namespace, &altered), trusted);
+            }
+            if let Some(first) = namespace.first() {
+                let mut altered = namespace.to_vec();
+                altered[0] = first ^ 1;
+                assert_ne!(IdentityDigest::in_namespace(&altered, seed), trusted);
+            }
+        }
+    }
+}

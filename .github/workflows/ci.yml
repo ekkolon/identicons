@@ -55,7 +55,7 @@ jobs:
         with: { toolchain: "1.85.0" }
       - run: cargo test --no-default-features --locked
       - run: |
-          for feature in alloc std png svg cli legacy-v1 legacy-v1,png alloc,svg; do
+          for feature in alloc std png svg cli alloc,svg; do
             cargo check --all-targets --no-default-features --features "$feature" --locked || exit
           done
 

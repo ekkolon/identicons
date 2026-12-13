@@ -33,7 +33,6 @@ Use `Pattern` for grids and rows without rendering.
 | `png` | Streaming PNG output via `std::io::Write`, plus `std` |
 | `svg` | SVG output to `core::fmt::Write`, with no allocator requirement |
 | `cli` | The offline command-line binary and `png` |
-| `legacy-v1` | Explicit 0.2 BLAKE3 and pixel compatibility via `legacy_v1`, plus `alloc` |
 
 ```sh
 cargo install --path . --locked --features cli
@@ -71,10 +70,8 @@ shape access. The old fixed-size RGB method becomes
 feature. Enable `png` or `cli` explicitly. The CLI's `--info` digest
 label changes to `sha3-512`.
 
-For existing BLAKE3 digests and v1 pixels, enable `legacy-v1` and change
-the import to `identicon::legacy_v1::Identicon`. Add `png` for its PNG
-methods. A stored BLAKE3 digest cannot be converted into a SHA3-512
-identity for the original seed. Re-derive it from the original bytes.
+Re-derive identities from the original seed bytes when migrating old stored
+digests. Each format hashes the seed independently.
 
 ## License
 

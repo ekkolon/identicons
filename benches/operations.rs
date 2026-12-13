@@ -4,7 +4,7 @@ use std::{hint::black_box, time::Instant};
 
 use cshake::digest::CustomizedInit;
 use identicon::{
-    Identicon, IdentityDigest, Layout, Palette, Renderer, VisualConfig, VisualProfile, legacy_v1,
+    Identicon, IdentityDigest, Layout, Palette, Renderer, VisualConfig, VisualProfile,
 };
 use sha3::{Digest, Sha3_384, Sha3_512};
 use shake::digest::{ExtendableOutput, Update, XofReader};
@@ -38,7 +38,6 @@ fn hash_comparison() {
         });
         measure("raw SHA3-512", count, || Sha3_512::digest(black_box(&seed)));
         measure("raw SHA3-384", count, || Sha3_384::digest(black_box(&seed)));
-        measure("raw BLAKE3", count, || blake3::hash(black_box(&seed)));
         measure("raw SHAKE256 (64B output)", count, || {
             let mut hasher = shake::Shake256::default();
             hasher.update(black_box(&seed));
@@ -52,9 +51,6 @@ fn hash_comparison() {
             let mut output = [0; 64];
             hasher.finalize_xof().read(&mut output);
             output
-        });
-        measure("v1 end to end", count, || {
-            legacy_v1::Identicon::from_seed(black_box(&seed))
         });
         measure("v2 avatar end to end", count, || {
             Identicon::from_seed(black_box(&seed))
@@ -108,15 +104,16 @@ fn rendering() {
         }
     }
 
-    let legacy = legacy_v1::Identicon::from_seed(b"alice");
-    measure("v1 RGB8 allocating 420", 4_000, || {
-        black_box(&legacy).render_rgb()
+    let fixed_color = VisualConfig {
+        palette: Palette::new(&[[0; 3]], [255; 3]).unwrap(),
+        ..VisualConfig::default()
+    };
+    measure("single-colour derivation", 75_000, || {
+        Identicon::with_config(*black_box(&identity), fixed_color)
     });
-    measure("v1 PNG allocating 420", 250, || {
-        black_box(&legacy).to_png().unwrap()
-    });
-    measure("v2 PNG allocating 420", 250, || {
-        black_box(Identicon::from_seed(b"alice")).to_png().unwrap()
+    let avatar = Identicon::from_identity(identity);
+    measure("avatar PNG allocating 420", 250, || {
+        black_box(&avatar).to_png().unwrap()
     });
     measure("validate 64-entry palette", 50_000, || {
         Palette::new(

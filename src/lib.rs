@@ -24,9 +24,6 @@ mod palette;
 mod render;
 mod visual;
 
-#[cfg(feature = "legacy-v1")]
-pub mod legacy_v1;
-
 #[doc(inline)]
 pub use identity::{IdentityDigest, IdentityHasher, ParseIdentityError, SeedLengthError};
 #[cfg(feature = "png")]

@@ -10,9 +10,10 @@ of the report. Coordinate public disclosure with the maintainer.
 ## Identity and display
 
 The full, versioned SHA3-512 digest is a deterministic fingerprint of exact
-namespace and seed bytes. An authenticated party or protocol must supply
-the trusted digest or the trusted source data. Parsing bytes or hex does
-not validate the origin. Do not compare images to authenticate users,
+namespace and seed bytes. To verify input integrity, recompute the full
+digest with the same namespace and compare it with a trusted reference
+digest obtained through an authenticated channel. Parsing bytes or hex
+checks the representation alone. Do not compare images to authenticate users,
 keys or devices. Exact-image bounds apply only with an unchanged raster,
 profile and palette. Visual approximation, resizing or colour perception
 can make images much easier to confuse.

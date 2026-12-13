@@ -286,8 +286,12 @@ impl Identicon {
     pub fn with_config(identity: IdentityDigest, config: VisualConfig<'_>) -> Self {
         let pattern = derive_pattern(identity, config);
         let colors = config.palette.colors;
-        let color_byte = visual_block(identity, config, 3, 0)[0];
-        let color = colors[usize::from(color_byte) & (colors.len() - 1)];
+        let color = if let [color] = colors {
+            *color
+        } else {
+            let color_byte = visual_block(identity, config, 3, 0)[0];
+            colors[usize::from(color_byte) & (colors.len() - 1)]
+        };
         Self {
             identity,
             pattern,
