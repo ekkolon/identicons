@@ -31,12 +31,14 @@ fn output_flag_forms_agree() {
     let a = scratch("a.png");
     let b = scratch("b.png");
     assert!(bin().args(["1", "-o"]).arg(&a).status().unwrap().success());
-    assert!(bin()
-        .arg("1")
-        .arg(format!("--output={}", b.display()))
-        .status()
-        .unwrap()
-        .success());
+    assert!(
+        bin()
+            .arg("1")
+            .arg(format!("--output={}", b.display()))
+            .status()
+            .unwrap()
+            .success()
+    );
     assert_eq!(std::fs::read(a).unwrap(), std::fs::read(b).unwrap());
 }
 
@@ -48,7 +50,12 @@ fn stdout_streams_the_library_png() {
         .spawn()
         .unwrap();
     let mut bytes = Vec::new();
-    child.stdout.take().unwrap().read_to_end(&mut bytes).unwrap();
+    child
+        .stdout
+        .take()
+        .unwrap()
+        .read_to_end(&mut bytes)
+        .unwrap();
     assert!(child.wait().unwrap().success());
     assert_eq!(bytes, Identicon::from_user_id(2).to_png().unwrap());
 }
@@ -79,12 +86,14 @@ fn info_prints_digest_colour_grid_and_writes_nothing() {
 #[test]
 fn seed_mode_matches_library() {
     let out = scratch("seed.png");
-    assert!(bin()
-        .args(["--seed", "héllo", "-o"])
-        .arg(&out)
-        .status()
-        .unwrap()
-        .success());
+    assert!(
+        bin()
+            .args(["--seed", "héllo", "-o"])
+            .arg(&out)
+            .status()
+            .unwrap()
+            .success()
+    );
     assert_eq!(
         std::fs::read(out).unwrap(),
         Identicon::from_seed("héllo".as_bytes()).to_png().unwrap()

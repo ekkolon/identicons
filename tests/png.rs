@@ -43,5 +43,9 @@ fn writer_failure_is_propagated() {
             Ok(())
         }
     }
-    assert!(Identicon::from_seed(b"example").write_png(BrokenWriter).is_err());
+    assert!(
+        Identicon::from_seed(b"example")
+            .write_png(BrokenWriter)
+            .is_err()
+    );
 }
