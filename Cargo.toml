@@ -17,10 +17,20 @@ path = "src/lib.rs"
 [[bin]]
 name = "identicon"
 path = "src/main.rs"
+required-features = ["cli"]
+
+[features]
+default = []
+alloc = []
+std = ["alloc"]
+png = ["std", "dep:png"]
+svg = []
+cli = ["png"]
+legacy-v1 = ["alloc", "dep:blake3"]
 
 [dependencies]
-blake3 = { version = "1.8", features = ["pure"] }
-png = "0.18"
+blake3 = { version = "1.8", default-features = false, features = ["pure"], optional = true }
+png = { version = "0.18", default-features = false, optional = true }
 sha3 = { version = "0.12", default-features = false }
 
 [profile.release]

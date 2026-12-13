@@ -1,6 +1,8 @@
 //! PNG encoding and writer behaviour.
 
-use identicon::{IMAGE_SIZE, Identicon};
+#![cfg(feature = "png")]
+
+use identicon::{IMAGE_SIZE, Identicon, Renderer};
 
 #[test]
 fn png_decodes_to_the_rendered_pixels() {
@@ -18,7 +20,13 @@ fn png_decodes_to_the_rendered_pixels() {
         );
         assert_eq!(info.color_type, png::ColorType::Rgb);
         assert_eq!(info.bit_depth, png::BitDepth::Eight);
-        assert_eq!(&buf[..info.buffer_size()], icon.render_rgb().as_slice());
+        assert_eq!(
+            &buf[..info.buffer_size()],
+            Renderer::with_default_layout(&icon)
+                .render_rgb()
+                .unwrap()
+                .as_slice()
+        );
     }
 }
 

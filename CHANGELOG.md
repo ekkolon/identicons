@@ -1,5 +1,18 @@
 # Changelog
 
+## Unreleased
+
+- Derive a versioned SHA3-512 identity with explicit namespace and streaming
+  support. Default avatars now use visual v2. Enable `legacy-v1` to preserve
+  existing BLAKE3 digests and pixel output.
+- Add a 27 × 27 dense profile, configurable mirroring and validated RGB8
+  palettes for light and dark backgrounds.
+- Make the default library `no_std` and allocation-free. Enable output and
+  CLI features explicitly.
+- Add checked raster layouts, caller-owned RGB8 buffers and scanlines, SVG
+  output and streaming PNG encoding.
+
+
 ## 0.2.0 (unreleased)
 
 - Use a mathematically generated, gamut-safe OKLCH palette with bounded contrast and uniform selection.

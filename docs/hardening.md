@@ -6,11 +6,11 @@ Baseline: branch `feat/collision-resistant-identicons`, commit
 | Phase | State | Evidence or open work |
 | --- | --- | --- |
 | 0. Baseline | Measured | Rust 1.85, 23 existing tests passed in release mode. CI run 49155873096 passed on the baseline. |
-| 1. Digest | In progress | Typed SHA3-512 with namespace framing and independent vectors. Visual and CLI entry points still use v1 at this checkpoint. |
-| 2–3. Visual formats and colour | Pending | Preserve v1 pixels and characterize the new mappings. |
-| 4–7. Portability, APIs, rendering and dependencies | Pending | Core feature graph and bounded rendering paths. |
-| 8–9. Verification and benchmarks | Pending | Extend existing tests, add fuzzing and reproducible comparisons. |
-| 10–12. Review and release engineering | Pending | Security review, compatibility and qualification. |
+| 1. Digest | Implemented and tested | Typed SHA3-512, known answers, independent framing vectors, streaming and CLI integration. |
+| 2–3. Visual formats and colour | Implemented and tested | Default and dense v2 profiles, frozen light/dark palettes, exact pixel vectors and collision model. Visual review continues. |
+| 4–7. Portability, APIs, rendering and dependencies | Implemented | Allocation-free core and RGB scanlines, optional PNG/SVG and v1 compatibility. Platform and dependency qualification continues. |
+| 8–9. Verification and benchmarks | In progress | Independent derivation and pixel vectors, geometry and palette tests. Extended statistics, fuzzing and performance comparison remain. |
+| 10–12. Review and release engineering | In progress | CI uses the checked-in lockfile. Security review, matrix and final qualification remain. |
 
 The baseline always links BLAKE3 and PNG, enables BLAKE3's default `std`
 feature and materializes a 529,200-byte RGB frame plus a 72-byte colour

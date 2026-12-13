@@ -1,0 +1,160 @@
+//! Frozen visual format and rendering invariants.
+
+use identicon::{
+    Identicon, IdentityDigest, Layout, Palette, Renderer, Symmetry, VisualConfig, VisualProfile,
+};
+use sha3::{Digest, Sha3_512};
+
+#[test]
+fn independent_pixel_vectors() {
+    use Symmetry::{Horizontal, None, Vertical};
+    use VisualProfile::{AvatarV2, DenseV2};
+
+    let identity = IdentityDigest::in_namespace(b"example.test", b"\0alice\xff");
+    let fixtures = [
+        (AvatarV2, Horizontal, Palette::LIGHT, 16, 0),
+        (AvatarV2, Vertical, Palette::DARK, 32, 1),
+        (AvatarV2, None, Palette::LIGHT, 64, 4),
+        (DenseV2, Horizontal, Palette::LIGHT, 128, 5),
+        (DenseV2, Vertical, Palette::DARK, 420, 30),
+        (DenseV2, None, Palette::DARK, 79, 2),
+    ];
+    let vectors = include_str!("visual-v2.hex");
+    assert_eq!(vectors.lines().count(), fixtures.len());
+    for ((profile, symmetry, palette, edge, margin), expected) in
+        fixtures.into_iter().zip(vectors.lines())
+    {
+        let config = VisualConfig {
+            profile,
+            symmetry,
+            palette,
+        };
+        let icon = Identicon::with_config(identity, config);
+        let renderer = Renderer::new(&icon, Layout::new(edge, margin).unwrap()).unwrap();
+        let mut raster = vec![0; renderer.rgb_len()];
+        renderer.render_rgb_into(&mut raster).unwrap();
+        let [r, g, b] = icon.color();
+        let digest = IdentityDigest::from_bytes(Sha3_512::digest(raster).into());
+        assert_eq!(format!("{r:02x}{g:02x}{b:02x} {digest}"), expected);
+    }
+}
+
+#[test]
+fn layouts_preserve_cells_and_png_scanline_geometry() {
+    for profile in [VisualProfile::AvatarV2, VisualProfile::DenseV2] {
+        let grid = profile.grid();
+        for symmetry in [Symmetry::Horizontal, Symmetry::Vertical, Symmetry::None] {
+            for id in [0_u64, 1, 23, u64::MAX] {
+                let identity = IdentityDigest::from_seed(&id.to_le_bytes());
+                let icon = Identicon::with_config(
+                    identity,
+                    VisualConfig {
+                        profile,
+                        symmetry,
+                        ..VisualConfig::default()
+                    },
+                );
+                let pattern = icon.pattern();
+                assert!(pattern.cells().any(|cell| cell));
+                for (idx, cell) in pattern.cells().enumerate() {
+                    let y = idx / grid;
+                    let x = idx % grid;
+                    assert_eq!(cell, pattern.is_filled(y, x));
+                    match symmetry {
+                        Symmetry::Horizontal => {
+                            assert_eq!(cell, pattern.is_filled(y, grid - x - 1));
+                        }
+                        Symmetry::Vertical => assert_eq!(cell, pattern.is_filled(grid - y - 1, x)),
+                        _ => (),
+                    }
+                }
+                assert!(!pattern.is_filled(usize::MAX, usize::MAX));
+                for (edge, margin) in [
+                    (grid, 0),
+                    (grid + 1, 0),
+                    (grid * 2 + 5, 2),
+                    (64, 2),
+                    (128, 5),
+                ] {
+                    let layout =
+                        Layout::new(u32::try_from(edge).unwrap(), u32::try_from(margin).unwrap())
+                            .unwrap();
+                    let renderer = Renderer::new(&icon, layout).unwrap();
+                    let pitch = (edge - margin * 2) / grid;
+                    let origin = (edge - pitch * grid) / 2;
+                    let mut rgb = vec![0; renderer.rgb_len()];
+                    let mut row = vec![0; renderer.rgb_row_len()];
+                    renderer.render_rgb_into(&mut rgb).unwrap();
+                    for (y, expected) in rgb.chunks_exact(row.len()).enumerate() {
+                        renderer.render_rgb_row(y, &mut row).unwrap();
+                        assert_eq!(row, expected);
+                        for (x, pixel) in row.chunks_exact(3).enumerate() {
+                            let filled = x >= origin
+                                && y >= origin
+                                && pattern.is_filled((y - origin) / pitch, (x - origin) / pitch);
+                            assert_eq!(
+                                pixel,
+                                if filled {
+                                    icon.color()
+                                } else {
+                                    icon.background()
+                                }
+                            );
+                        }
+                    }
+                }
+            }
+        }
+    }
+}
+
+#[test]
+fn checks_bounds_before_writing() {
+    let icon = Identicon::from_seed(b"alice");
+    assert!(Layout::new(0, 0).is_err());
+    assert!(Layout::new(u32::MAX, 0).is_err());
+    assert!(Layout::new(64, u32::MAX).is_err());
+    assert!(Renderer::new(&icon, Layout::new(14, 0).unwrap()).is_err());
+    let renderer = Renderer::new(&icon, Layout::new(16, 0).unwrap()).unwrap();
+    let mut buffer = [0xa5; 48];
+    assert!(renderer.render_rgb_row(16, &mut buffer).is_err());
+    assert!(renderer.render_rgb_row(0, &mut buffer[..47]).is_err());
+    assert!(renderer.render_rgb_into(&mut buffer).is_err());
+    assert_eq!(buffer, [0xa5; 48]);
+}
+
+#[test]
+fn palettes_and_identity_equality() {
+    for palette in [Palette::LIGHT, Palette::DARK] {
+        assert_eq!(
+            Palette::new(palette.colors(), palette.background()),
+            Ok(palette)
+        );
+    }
+    assert!(Palette::new(&[], [0; 3]).is_err());
+    assert!(Palette::new(&[[255; 3]; 3], [0; 3]).is_err());
+    assert!(Palette::new(&[[255; 3]; 2], [0; 3]).is_err());
+    assert!(Palette::new(&[[255; 3]], [255; 3]).is_err());
+    let colors = [[255; 3]];
+    let palette = Palette::new(&colors, [0; 3]).unwrap();
+    let identity = IdentityDigest::from_seed(b"alice");
+    let default = Identicon::from_identity(identity);
+    let alternative = Identicon::with_config(
+        identity,
+        VisualConfig {
+            palette,
+            ..VisualConfig::default()
+        },
+    );
+    assert_eq!(default.identity(), alternative.identity());
+    assert_eq!(default.pattern(), alternative.pattern());
+    assert_ne!(default, alternative);
+    assert_eq!(alternative.color(), [255; 3]);
+
+    for id in [0, 1, 23, u64::MAX] {
+        assert_eq!(
+            Identicon::from_user_id(id),
+            Identicon::from_seed(id.to_string().as_bytes())
+        );
+    }
+}

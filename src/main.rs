@@ -24,7 +24,7 @@ OPTIONS:
         --seed <TEXT>    Hash arbitrary UTF-8 text instead of a numeric id
     -o, --output <FILE>  Output path; '-' writes the PNG to stdout
                          [default: <USER_ID>.png, or identicon.png for --seed]
-        --info           Print BLAKE3 digest, colour and grid to stdout; writes no image
+        --info           Print SHA3-512 identity digest, colour and grid to stdout; writes no image
                          unless -o is also given
     -h, --help           Print this help
     -V, --version        Print version
@@ -138,8 +138,8 @@ fn run(args: &Args) -> Result<(), String> {
     if args.info {
         let [r, g, b] = icon.color();
         let text = format!(
-            "blake3 {}\ncolor  #{r:02x}{g:02x}{b:02x}\ngrid\n{}",
-            icon.digest_hex(),
+            "sha3-512 {}\ncolor  #{r:02x}{g:02x}{b:02x}\ngrid\n{}",
+            icon.identity(),
             icon.grid_ascii()
         );
         io::stdout()

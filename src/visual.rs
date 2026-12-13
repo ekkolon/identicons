@@ -1,0 +1,381 @@
+use core::{fmt, fmt::Write};
+
+use sha3::{Digest, Sha3_512};
+
+use crate::{IdentityDigest, palette};
+
+const MAX_GRID: usize = 27;
+const VISUAL_DOMAIN: &[u8] = b"identicon\0\x01\x01";
+
+/// A versioned binary visual format.
+#[derive(Clone, Copy, Debug, Default, PartialEq, Eq, Hash)]
+#[non_exhaustive]
+#[repr(u8)]
+pub enum VisualProfile {
+    /// Visual format v2 with a 15 × 15 grid.
+    #[default]
+    AvatarV2 = 1,
+    /// Visual format v2 with a 27 × 27 grid for larger display sizes.
+    DenseV2 = 2,
+}
+
+impl VisualProfile {
+    /// Number of cells per side.
+    #[must_use]
+    pub const fn grid(self) -> usize {
+        match self {
+            Self::AvatarV2 => 15,
+            Self::DenseV2 => 27,
+        }
+    }
+}
+
+/// Which axis, if any, mirrors the pattern.
+#[derive(Clone, Copy, Debug, Default, PartialEq, Eq, Hash)]
+#[non_exhaustive]
+#[repr(u8)]
+pub enum Symmetry {
+    /// Mirror left to right across the centre column.
+    #[default]
+    Horizontal = 1,
+    /// Mirror top to bottom across the centre row.
+    Vertical = 2,
+    /// Encode each cell independently.
+    None = 3,
+}
+
+/// A validated foreground palette with a fixed background.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub struct Palette<'a> {
+    colors: &'a [[u8; 3]],
+    background: [u8; 3],
+}
+
+impl Palette<'static> {
+    /// The frozen light-background palette included in visual format v2.
+    pub const LIGHT: Self = Self {
+        colors: &palette::COLORS,
+        background: [240; 3],
+    };
+
+    /// The frozen dark-background palette included in visual format v2.
+    pub const DARK: Self = Self {
+        colors: &palette::DARK_COLORS,
+        background: [24; 3],
+    };
+}
+
+impl<'a> Palette<'a> {
+    /// Borrow an ordered RGB8 palette and validate all entries.
+    ///
+    /// The background and all foregrounds are opaque sRGB. Foregrounds must
+    /// be distinct and meet a minimum relative-luminance contrast of 3:1
+    /// against the background, using the specified integer calculation.
+    ///
+    /// # Errors
+    ///
+    /// Returns an error if the palette length is not a power of two in 1–64,
+    /// if entries repeat, or if an entry has insufficient contrast.
+    pub fn new(colors: &'a [[u8; 3]], background: [u8; 3]) -> Result<Self, PaletteError> {
+        if !colors.len().is_power_of_two() || colors.len() > 64 {
+            return Err(PaletteError(PaletteIssue::Length));
+        }
+        let background_luminance = luminance(background);
+        for (index, &color) in colors.iter().enumerate() {
+            if colors[..index].contains(&color) {
+                return Err(PaletteError(PaletteIssue::Duplicate));
+            }
+            let foreground_luminance = luminance(color);
+            if foreground_luminance.max(background_luminance)
+                < 3 * foreground_luminance.min(background_luminance)
+            {
+                return Err(PaletteError(PaletteIssue::Contrast));
+            }
+        }
+        Ok(Self { colors, background })
+    }
+
+    /// Borrow the foreground entries in selection order.
+    #[must_use]
+    pub const fn colors(self) -> &'a [[u8; 3]] {
+        self.colors
+    }
+
+    /// Get the opaque RGB8 background.
+    #[must_use]
+    pub const fn background(self) -> [u8; 3] {
+        self.background
+    }
+}
+
+fn luminance(rgb: [u8; 3]) -> u64 {
+    let [r, g, b] = rgb.map(|channel| u64::from(palette::LINEAR_SRGB[usize::from(channel)]));
+    2126 * r + 7152 * g + 722 * b + 500_000_000
+}
+
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+enum PaletteIssue {
+    Length,
+    Duplicate,
+    Contrast,
+}
+
+/// A palette violates the length, uniqueness or contrast contract.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub struct PaletteError(PaletteIssue);
+
+impl fmt::Display for PaletteError {
+    fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
+        f.write_str(match self.0 {
+            PaletteIssue::Length => "palette length must be a power of two from 1 through 64",
+            PaletteIssue::Duplicate => "palette contains a repeated foreground",
+            PaletteIssue::Contrast => "foreground contrast against the background is below 3:1",
+        })
+    }
+}
+
+impl core::error::Error for PaletteError {}
+
+/// Visual settings applied to an identity without altering its digest.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub struct VisualConfig<'a> {
+    /// A named, versioned grid format.
+    pub profile: VisualProfile,
+    /// Mirroring for the pattern.
+    pub symmetry: Symmetry,
+    /// An ordered and validated RGB8 palette.
+    pub palette: Palette<'a>,
+}
+
+impl Default for VisualConfig<'_> {
+    fn default() -> Self {
+        Self {
+            profile: VisualProfile::AvatarV2,
+            symmetry: Symmetry::Horizontal,
+            palette: Palette::LIGHT,
+        }
+    }
+}
+
+impl VisualConfig<'_> {
+    /// Return the independent pattern and colour capacity before blank remapping.
+    #[must_use]
+    pub const fn capacity(self) -> VisualCapacity {
+        let grid = self.profile.grid();
+        let pattern_bits = match self.symmetry {
+            Symmetry::Horizontal | Symmetry::Vertical => grid * grid.div_ceil(2),
+            Symmetry::None => grid * grid,
+        };
+        VisualCapacity {
+            pattern_bits,
+            colors: self.palette.colors.len(),
+        }
+    }
+}
+
+/// The encoding capacity of a fixed profile, symmetry and palette.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub struct VisualCapacity {
+    /// Independent pattern bits before the single blank remapping.
+    pub pattern_bits: usize,
+    /// Count of equally likely foreground entries.
+    pub colors: usize,
+}
+
+/// A compact immutable binary grid.
+#[derive(Clone, Copy, Debug, PartialEq, Eq, Hash)]
+pub struct Pattern {
+    profile: VisualProfile,
+    rows: [u32; MAX_GRID],
+}
+
+impl Pattern {
+    /// Number of cells per side.
+    #[must_use]
+    pub const fn grid(&self) -> usize {
+        self.profile.grid()
+    }
+
+    /// Borrow packed rows, with bit zero representing the leftmost cell.
+    #[must_use]
+    pub fn rows(&self) -> &[u32] {
+        &self.rows[..self.grid()]
+    }
+
+    /// Iterate over the rows from top to bottom and cells from left to right.
+    #[must_use]
+    pub fn cells(&self) -> impl ExactSizeIterator<Item = bool> + '_ {
+        let grid = self.grid();
+        (0..grid * grid).map(move |cell| self.is_filled(cell / grid, cell % grid))
+    }
+
+    /// Return whether a cell is filled. Out-of-range positions return false.
+    #[must_use]
+    pub fn is_filled(&self, row: usize, column: usize) -> bool {
+        row < self.grid() && column < self.grid() && self.rows[row] & (1 << column) != 0
+    }
+
+    /// Write newline-terminated rows of '#' and '.' characters.
+    ///
+    /// # Errors
+    ///
+    /// Returns an error if the output writer rejects text.
+    pub fn write_ascii(&self, output: &mut impl Write) -> fmt::Result {
+        for row in 0..self.grid() {
+            for column in 0..self.grid() {
+                output.write_char(if self.is_filled(row, column) {
+                    '#'
+                } else {
+                    '.'
+                })?;
+            }
+            output.write_char('\n')?;
+        }
+        Ok(())
+    }
+}
+
+/// A full identity alongside a resolved visual representation.
+///
+/// Equality compares the full identity and resolved visual. Compare
+/// [patterns](Self::pattern) to compare shapes, or compare
+/// [identities](Self::identity) to ignore the display settings.
+#[derive(Clone, Copy, Debug, PartialEq, Eq, Hash)]
+pub struct Identicon {
+    identity: IdentityDigest,
+    pattern: Pattern,
+    color: [u8; 3],
+    background: [u8; 3],
+}
+
+impl Identicon {
+    /// Derive a default avatar from the exact input bytes.
+    #[must_use]
+    pub fn from_seed(seed: &[u8]) -> Self {
+        Self::from_identity(IdentityDigest::from_seed(seed))
+    }
+
+    /// Derive a default avatar from a canonical decimal unsigned ID.
+    #[must_use]
+    pub fn from_user_id(mut id: u64) -> Self {
+        let mut bytes = [0; 20];
+        let mut start = bytes.len() - 1;
+        loop {
+            bytes[start] = b"0123456789"[(id % 10) as usize];
+            id /= 10;
+            if id == 0 {
+                break;
+            }
+            start -= 1;
+        }
+        Self::from_seed(&bytes[start..])
+    }
+
+    /// Render a precomputed complete identity in the default visual format.
+    #[must_use]
+    pub fn from_identity(identity: IdentityDigest) -> Self {
+        Self::with_config(identity, VisualConfig::default())
+    }
+
+    /// Resolve a visual configuration for a complete identity.
+    #[must_use]
+    pub fn with_config(identity: IdentityDigest, config: VisualConfig<'_>) -> Self {
+        let pattern = derive_pattern(identity, config);
+        let colors = config.palette.colors;
+        let color_byte = visual_block(identity, config, 3, 0)[0];
+        let color = colors[usize::from(color_byte) & (colors.len() - 1)];
+        Self {
+            identity,
+            pattern,
+            color,
+            background: config.palette.background,
+        }
+    }
+
+    /// Borrow the full cryptographic digest.
+    #[must_use]
+    pub const fn identity(&self) -> &IdentityDigest {
+        &self.identity
+    }
+
+    /// Borrow the binary pattern.
+    #[must_use]
+    pub const fn pattern(&self) -> &Pattern {
+        &self.pattern
+    }
+
+    /// Get the selected opaque foreground as RGB8.
+    #[must_use]
+    pub const fn color(&self) -> [u8; 3] {
+        self.color
+    }
+
+    /// Get the opaque background as RGB8.
+    #[must_use]
+    pub const fn background(&self) -> [u8; 3] {
+        self.background
+    }
+
+    /// Return the grid as newline-terminated ASCII rows.
+    #[cfg(feature = "alloc")]
+    #[must_use]
+    pub fn grid_ascii(&self) -> alloc::string::String {
+        let grid = self.pattern.grid();
+        let mut output = alloc::string::String::with_capacity(grid * (grid + 1));
+        let _ = self.pattern.write_ascii(&mut output);
+        output
+    }
+}
+
+fn derive_pattern(identity: IdentityDigest, config: VisualConfig<'_>) -> Pattern {
+    let grid = config.profile.grid();
+    let half = grid.div_ceil(2);
+    let (height, width) = match config.symmetry {
+        Symmetry::Horizontal => (grid, half),
+        Symmetry::Vertical => (half, grid),
+        Symmetry::None => (grid, grid),
+    };
+    let mut bytes = [0; 96];
+    bytes[..64].copy_from_slice(&visual_block(identity, config, 2, 0));
+    if height * width > 512 {
+        bytes[64..].copy_from_slice(&visual_block(identity, config, 2, 1)[..32]);
+    }
+
+    let mut rows = [0; MAX_GRID];
+    let mask = (1_u32 << width) - 1;
+    for row in 0..height {
+        let start = row * width;
+        let mut window = [0; 8];
+        window.copy_from_slice(&bytes[start / 8..][..8]);
+        let packed = (u64::from_le_bytes(window) >> (start % 8)) & u64::from(mask);
+        let packed = u32::try_from(packed).unwrap_or_default();
+        rows[row] = match config.symmetry {
+            Symmetry::Horizontal => packed | (packed.reverse_bits() >> (32 - grid)),
+            Symmetry::Vertical => {
+                rows[grid - 1 - row] = packed;
+                packed
+            }
+            Symmetry::None => packed,
+        };
+    }
+    if rows.iter().all(|&row| row == 0) {
+        rows[grid / 2] = 1 << (grid / 2);
+    }
+    Pattern {
+        profile: config.profile,
+        rows,
+    }
+}
+
+fn visual_block(
+    identity: IdentityDigest,
+    config: VisualConfig<'_>,
+    domain: u8,
+    block: u8,
+) -> [u8; 64] {
+    let mut hash = Sha3_512::new();
+    hash.update(VISUAL_DOMAIN);
+    hash.update([domain, config.profile as u8, config.symmetry as u8, block]);
+    hash.update(identity.as_bytes());
+    hash.finalize().into()
+}

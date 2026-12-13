@@ -1,5 +1,7 @@
 //! End-to-end tests of the compiled binary.
 
+#![cfg(feature = "cli")]
+
 use std::io::Read;
 use std::path::PathBuf;
 use std::process::{Command, Stdio};
@@ -75,8 +77,8 @@ fn info_prints_digest_colour_grid_and_writes_nothing() {
     assert_eq!(
         String::from_utf8(out.stdout).unwrap(),
         format!(
-            "blake3 {}\ncolor  #{r:02x}{g:02x}{b:02x}\ngrid\n{}",
-            icon.digest_hex(),
+            "sha3-512 {}\ncolor  #{r:02x}{g:02x}{b:02x}\ngrid\n{}",
+            icon.identity(),
             icon.grid_ascii()
         )
     );
