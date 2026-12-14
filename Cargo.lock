@@ -176,7 +176,7 @@ dependencies = [
 
 [[package]]
 name = "identicons"
-version = "0.2.0-alpha.1"
+version = "0.2.0-alpha.2"
 dependencies = [
  "cshake",
  "png",
@@ -186,7 +186,7 @@ dependencies = [
 
 [[package]]
 name = "identicons-cli"
-version = "0.2.0-alpha.1"
+version = "0.2.0-alpha.2"
 dependencies = [
  "clap",
  "identicons",
