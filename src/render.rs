@@ -458,12 +458,13 @@ impl<'a> Renderer<'a> {
     ///
     /// # Errors
     ///
-    /// Returns an error if scanline allocation or encoding fails.
+    /// Returns an error if scanline or output-buffer allocation fails, or if
+    /// encoding fails. Internal encoder allocations may still abort on OOM.
     #[cfg(feature = "png")]
     pub fn to_png(&self, format: PngFormat) -> Result<alloc::vec::Vec<u8>, PngError> {
-        let mut output = alloc::vec::Vec::new();
+        let mut output = PngBuffer::default();
         self.write_png_with_format(&mut output, format)?;
-        Ok(output)
+        Ok(output.0)
     }
 
     /// Write a streaming PNG with an explicit pixel encoding.
@@ -579,7 +580,8 @@ impl Identicon {
     ///
     /// # Errors
     ///
-    /// Returns an error on scanline allocation failure or PNG encoding failure.
+    /// Returns an error on scanline or output-buffer allocation failure, or
+    /// PNG encoding failure. Internal encoder allocations may still abort on OOM.
     #[cfg(feature = "png")]
     pub fn to_png(&self) -> Result<alloc::vec::Vec<u8>, PngError> {
         Renderer::with_default_layout(self).to_png(PngFormat::default())
@@ -710,6 +712,27 @@ fn fill(output: &mut [u8], color: [u8; 3]) {
     }
 }
 
+// The standard Vec writer grows infallibly. Reserve before every append so
+// the collector can report allocation failures without allocating an error.
+#[cfg(feature = "png")]
+#[derive(Default)]
+struct PngBuffer(alloc::vec::Vec<u8>);
+
+#[cfg(feature = "png")]
+impl std::io::Write for PngBuffer {
+    fn write(&mut self, bytes: &[u8]) -> std::io::Result<usize> {
+        self.0
+            .try_reserve(bytes.len())
+            .map_err(|_| std::io::ErrorKind::OutOfMemory)?;
+        self.0.extend_from_slice(bytes);
+        Ok(bytes.len())
+    }
+
+    fn flush(&mut self) -> std::io::Result<()> {
+        Ok(())
+    }
+}
+
 #[cfg(feature = "png")]
 fn allocate_scanline(len: usize) -> Result<alloc::vec::Vec<u8>, PngError> {
     let mut output = alloc::vec::Vec::new();
@@ -743,6 +766,7 @@ pub enum PngErrorKind {
     /// The encoder returned a non-I/O error.
     Encoding,
     /// Writing the PNG failed, including errors reported through the encoder.
+    /// A collected output buffer that cannot grow reports `OutOfMemory` here.
     Io(std::io::ErrorKind),
 }
 

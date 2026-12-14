@@ -57,7 +57,10 @@ The CLI can expose arguments through shell history and process listings.
   number of input bytes, even when the input is streamed.
 - Choose an image size budget. At the maximum edge of 8,192 pixels, a
   full RGB8 buffer needs 192 MiB. One RGB8 row needs 24 KiB. Streaming
-  PNG also requires memory for the encoder and destination.
+  PNG also requires memory for the encoder and destination. The library
+  reserves its scanline and collected PNG output fallibly, but the encoder
+  may still allocate infallibly. A returned `Result` is not a guarantee of
+  recovery from every out-of-memory condition.
 - Handle write failures. A writer can receive part of an image before
   returning an error. When replacing a file, stage output and check the
   result of the final flush before replacing the destination.
