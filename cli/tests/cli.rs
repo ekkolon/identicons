@@ -542,3 +542,53 @@ fn stdin_requires_exact_byte_length_and_preserves_binary_seeds() {
         assert_eq!(bin().args(args).output().unwrap().status.code(), Some(2));
     }
 }
+
+#[test]
+fn json_metadata_has_a_versioned_schema_and_no_implicit_output() {
+    use identicons::IdentityDigest;
+
+    let dir = tempfile::tempdir().unwrap();
+    let result = bin()
+        .args(["--seed", "alice", "--size", "32", "--info-json"])
+        .current_dir(dir.path())
+        .output()
+        .unwrap();
+    assert!(result.status.success());
+    assert!(result.stderr.is_empty());
+    assert!(!dir.path().join("identicon.png").exists());
+
+    let icon = Identicon::from_seed(b"alice");
+    let [r, g, b] = icon.color();
+    let [br, bg, bb] = icon.background();
+    let rows = icon.grid_ascii();
+    let rows = rows.lines().collect::<Vec<_>>().join("\",\"");
+    let expected = format!(
+        "{{\"schema_version\":1,\"identity_format\":\"{}\",\"digest\":\"{}\",\
+         \"foreground\":\"#{r:02x}{g:02x}{b:02x}\",\
+         \"background\":\"#{br:02x}{bg:02x}{bb:02x}\",\"edge\":32,\"grid\":[\"{rows}\"]}}\n",
+        IdentityDigest::FORMAT,
+        icon.identity()
+    );
+    assert_eq!(result.stdout, expected.as_bytes());
+
+    let path = dir.path().join("explicit.png");
+    let result = bin()
+        .args(["--seed", "alice", "--size", "32", "--info-json", "-o"])
+        .arg(&path)
+        .output()
+        .unwrap();
+    assert!(result.status.success());
+    assert_eq!(result.stdout, expected.as_bytes());
+    assert!(path.exists());
+
+    for args in [
+        &["1", "--info", "--info-json"][..],
+        &["1", "--info-json", "-o", "-"],
+        &["1", "--info-json", "--force"],
+        &["1", "--info-json", "--in-place"],
+    ] {
+        let result = bin().args(args).output().unwrap();
+        assert_eq!(result.status.code(), Some(2));
+        assert!(result.stdout.is_empty());
+    }
+}

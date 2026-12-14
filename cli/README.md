@@ -119,6 +119,19 @@ output. It skips image output unless you also supply a filename with `-o`.
 It cannot share standard output with `-o -`. Combining `--in-place` and
 `--info` requires a named output file.
 
+For scripts, use `--info-json` instead of `--info`.
+
+```sh
+identicon --seed alice --info-json
+```
+
+The JSON object contains `schema_version` (currently `1`),
+`identity_format`, `digest` (lowercase hexadecimal), `foreground` and
+`background` (RGB hex strings with a `#` prefix), `edge` (pixels), and
+`grid` (an array of rows using `#` and `.`). It has the same output-file
+rules as `--info`. Consumers should check the schema version and tolerate
+additional fields.
+
 | Exit status | Meaning |
 | ---: | --- |
 | 0 | Success, including help and version output |

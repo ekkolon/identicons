@@ -7,7 +7,7 @@ use std::io::{self, BufWriter, IsTerminal, Write};
 use std::path::PathBuf;
 use std::process::ExitCode;
 
-use identicons::{Identicon, Layout, Palette, PngOptions, Renderer, VisualConfig};
+use identicons::{Identicon, IdentityDigest, Layout, Palette, PngOptions, Renderer, VisualConfig};
 
 mod args;
 mod output;
@@ -72,6 +72,53 @@ fn destination(args: &Args, format: Format) -> Option<Cow<'_, std::path::Path>> 
     Some(Cow::Owned(PathBuf::from(name)))
 }
 
+// All JSON string fields are fixed ASCII, hexadecimal or pattern symbols.
+// No user-controlled text is interpolated into this serialization.
+fn write_metadata(
+    mut output: impl Write,
+    icon: &Identicon,
+    renderer: &Renderer<'_>,
+    json: bool,
+) -> io::Result<()> {
+    let [r, g, b] = icon.color();
+    if json {
+        let [br, bg, bb] = icon.background();
+        write!(
+            output,
+            "{{\"schema_version\":1,\"identity_format\":\"{}\",\"digest\":\"{}\",\
+             \"foreground\":\"#{r:02x}{g:02x}{b:02x}\",\
+             \"background\":\"#{br:02x}{bg:02x}{bb:02x}\",\"edge\":{},\"grid\":[",
+            IdentityDigest::FORMAT,
+            icon.identity(),
+            renderer.edge()
+        )?;
+        let pattern = icon.pattern();
+        for row in 0..pattern.grid() {
+            if row != 0 {
+                output.write_all(b",")?;
+            }
+            output.write_all(b"\"")?;
+            for column in 0..pattern.grid() {
+                output.write_all(if pattern.is_filled(row, column) {
+                    b"#"
+                } else {
+                    b"."
+                })?;
+            }
+            output.write_all(b"\"")?;
+        }
+        output.write_all(b"]}\n")?;
+    } else {
+        write!(
+            output,
+            "sha3-512 {}\ncolor  #{r:02x}{g:02x}{b:02x}\ngrid\n{}",
+            icon.identity(),
+            icon.grid_ascii()
+        )?;
+    }
+    output.flush()
+}
+
 fn run(args: &Args, icon: &Identicon, renderer: &Renderer<'_>) -> Result<(), String> {
     let format = args.options.format.unwrap_or_default();
     let path = destination(args, format);
@@ -82,14 +129,8 @@ fn run(args: &Args, icon: &Identicon, renderer: &Renderer<'_>) -> Result<(), Str
         }
     }
     if args.info {
-        let [r, g, b] = icon.color();
-        write!(
-            io::stdout().lock(),
-            "sha3-512 {}\ncolor  #{r:02x}{g:02x}{b:02x}\ngrid\n{}",
-            icon.identity(),
-            icon.grid_ascii()
-        )
-        .map_err(|err| err.to_string())?;
+        write_metadata(io::stdout().lock(), icon, renderer, args.info_json)
+            .map_err(|err| err.to_string())?;
     }
 
     let Some(path) = path.as_deref() else {
