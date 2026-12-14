@@ -133,10 +133,8 @@ fn palettes_and_identity_equality() {
     let palette = Palette::new(&colors, [0; 3]).unwrap();
     let identity = IdentityDigest::from_seed(b"alice");
     let default = Identicon::from_identity(identity);
-    let alternative = Identicon::with_config(
-        identity,
-        VisualConfig::default().with_palette(palette),
-    );
+    let alternative =
+        Identicon::with_config(identity, VisualConfig::default().with_palette(palette));
     assert_eq!(default.identity(), alternative.identity());
     assert_eq!(default.pattern(), alternative.pattern());
     assert_ne!(default, alternative);
