@@ -12,7 +12,7 @@ on `feat/collision-resistant-identicons`.
 | 4. Portability | Empty default feature set. Rust 1.85 release cross-builds for Thumb, bare-metal RISC-V, Wasm and Linux AArch64. |
 | 5. Public API | Separate identity, immutable pattern, borrowed validated palette and checked layout. Only the current identity and visual formats are supported. |
 | 6. Rendering | Caller-owned RGB8 rows or frames, streaming PNG, SVG via `fmt::Write`, and ASCII. Independent reference pixels and PNG/SVG equivalence checks. |
-| 7. Dependencies | Fixed lockfile built at MSRV and a separate fresh MSRV consumer build with PNG and SVG output. Root and fuzz graphs checked with cargo-deny. |
+| 7. Dependencies | Fixed lockfile built at MSRV and a separate fresh MSRV consumer build with PNG and SVG output. Workspace and fuzz graphs checked with cargo-deny. |
 | 8. Verification | Primitive KATs, Python-derived fixtures, sponge-block boundary and mutation checks, geometry/boundary invariants, distribution regression, fuzzing and targeted Miri. |
 | 9. Performance | Benchmark groups, candidate primitive comparisons and measured PNG filter/compression improvements. |
 | 10. Security | Resource bounds, argument parsing, writer failures, threat and compatibility docs, disclosure process, and dependency checks. Independent cryptographic review remains a release gate. |
@@ -204,7 +204,8 @@ cargo bench -p identicons --locked --features png,svg --bench operations -- --re
 cargo bench -p identicons --locked --features png,svg --bench operations -- --compression-only
 cargo run -p identicons --release --locked --features png --example contact_sheet
 python3 scripts/review-palette.py
-cargo deny --locked check
+cargo deny --workspace --locked check
+cargo deny --locked --manifest-path fuzz/Cargo.toml --config deny.toml check
 cargo +nightly-2026-12-13 fuzz run identity -- -seed=4711 -runs=25000 -max_len=1024
 cargo +nightly-2026-12-13 fuzz run render -- -seed=4711 -runs=25000 -max_len=1024
 cargo +nightly-2026-12-13 fuzz run cli -- -seed=4711 -runs=25000 -max_len=1024
@@ -244,6 +245,10 @@ checks every isolated bit position, trailing padding and the blank case
 against a coordinate-based reference. This includes positions 511 and
 512 across the two pattern blocks. These finite checks complement the
 independently generated pixel vectors. They do not prove Rust equivalence.
+
+The [Lean model](../verification/README.md) checks field framing, decimal
+conversion, symmetry and arithmetic bounds. CI checks the axiom inventory
+and compares sampled CLI output with that model.
 
 The portable CI job runs the library, identity and visual tests under
 WASI and big-endian s390x Linux. The CLI and PNG tests run on the native

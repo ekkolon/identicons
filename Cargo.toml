@@ -14,7 +14,7 @@ readme = "README.md"
 keywords = ["github", "identicon", "avatar", "png"]
 categories = ["multimedia::images", "no-std"]
 repository = "https://github.com/ekkolon/identicons"
-exclude = [".github/", "fuzz/", "cli/", "deny.toml"]
+exclude = [".github/", "fuzz/", "cli/", "deny.toml", "verification/"]
 
 [package.metadata.docs.rs]
 all-features = true

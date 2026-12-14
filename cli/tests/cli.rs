@@ -420,7 +420,7 @@ fn invalid_grid_is_reported_before_reading_input() {
         .output()
         .unwrap();
     assert_eq!(result.status.code(), Some(2));
-    assert!(result.stdout.is_empty());
+    assert_eq!(result.stdout, [] as [u8; 0]);
     assert!(String::from_utf8_lossy(&result.stderr).contains("27 px"));
 }
 
@@ -444,7 +444,7 @@ fn seed_files_are_never_image_destinations() {
             .output()
             .unwrap();
         assert_eq!(result.status.code(), Some(1), "{options:?}");
-        assert!(result.stdout.is_empty());
+        assert_eq!(result.stdout, [] as [u8; 0]);
         assert!(String::from_utf8_lossy(&result.stderr).contains("seed file"));
         assert_eq!(std::fs::read(&input).unwrap(), b"source data");
         assert_eq!(std::fs::read(&alias).unwrap(), b"source data");
