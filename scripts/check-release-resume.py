@@ -36,6 +36,8 @@ def validate(run, jobs, artifacts, commit, tag):
         raise ValueError("recovery run is not a completed publication run for this tag")
     for name in REQUIRED:
         matching = [j for j in jobs if j["name"] == name]
+        latest = max((j.get("run_attempt", 0) for j in matching), default=-1)
+        matching = [j for j in matching if j.get("run_attempt", 0) == latest]
         if len(matching) != 1 or matching[0].get("conclusion") != "success":
             raise ValueError(f"recovery run did not uniquely pass qualification job: {name}")
     matching = [a for a in artifacts if a["name"] == "release-candidate"
@@ -54,7 +56,7 @@ def main():
             raise ValueError("invalid recovery run ID")
         base = f"repos/{os.environ['GITHUB_REPOSITORY']}/actions/runs/{args.run_id}"
         run = gh_api(base)
-        jobs = [job for page in gh_api(base + "/jobs?per_page=100&filter=latest", True)
+        jobs = [job for page in gh_api(base + "/jobs?per_page=100&filter=all", True)
                 for job in page["jobs"]]
         artifacts = [a for page in gh_api(base + "/artifacts?per_page=100", True)
                      for a in page["artifacts"]]

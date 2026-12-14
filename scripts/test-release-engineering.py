@@ -108,6 +108,42 @@ class Repository(unittest.TestCase):
         self.assertEqual(check_version(self.root), "0.0.0-alpha.123")
         self.assertEqual(self.git("rev-parse", "HEAD"), head)
 
+    def test_qualification_receipt_is_bound_to_commit_and_archive_bytes(self):
+        with tempfile.TemporaryDirectory() as work:
+            folder = Path(work)
+            checksums = {}
+            for package in artifacts.PACKAGES:
+                name = artifacts.filename(package, self.version)
+                data = package.encode()
+                (folder / name).write_bytes(data)
+                checksums[name] = artifacts.digest(data)
+            receipt = dict(
+                schema=1, repository="example/identicons",
+                commit=self.git("rev-parse", "HEAD"), version=self.version,
+                qualification_run="123", qualification_attempt="1",
+                toolchain={}, sha256=checksums,
+            )
+            (folder / "qualification.json").write_text(json.dumps(receipt))
+            artifacts.write_sums(folder, checksums)
+            with patch.dict(os.environ, GITHUB_REPOSITORY="example/identicons",
+                            EVIDENCE_RUN_ID="123"):
+                self.assertEqual(artifacts.load_evidence(folder, self.root), receipt)
+                with patch.dict(os.environ, EVIDENCE_RUN_ID="124"):
+                    with self.assertRaises(ValueError):
+                        artifacts.load_evidence(folder, self.root)
+                name = artifacts.filename("identicons", self.version)
+                (folder / name).write_bytes(b"tampered")
+                with self.assertRaises(ValueError):
+                    artifacts.load_evidence(folder, self.root)
+                (folder / name).write_bytes(b"identicons")
+                (folder / "extra").write_text("unexpected")
+                with self.assertRaises(ValueError):
+                    artifacts.load_evidence(folder, self.root)
+                (folder / "extra").unlink()
+                self.commit("fix: changed commit")
+                with self.assertRaises(ValueError):
+                    artifacts.load_evidence(folder, self.root)
+
     def test_stable_promotion_retains_prerelease_notes(self):
         if "-" not in self.version:
             self.skipTest("current source version is already regular")
@@ -241,6 +277,21 @@ class Registry(unittest.TestCase):
             with self.assertRaises(ValueError):
                 artifacts.cargo_args("publish", missing)
 
+    def test_repackaging_mismatch_stops_before_upload(self):
+        with tempfile.TemporaryDirectory() as work:
+            root = Path(work)
+            for package in artifacts.PACKAGES:
+                path = artifacts.package_path(package, self.version, root)
+                path.parent.mkdir(parents=True, exist_ok=True)
+                path.write_bytes(b"wrong")
+            with patch.object(artifacts, "check_toolchain"), \
+                    patch.object(artifacts, "command") as command:
+                with self.assertRaises(ValueError):
+                    artifacts.prepackage(self.receipt, artifacts.PACKAGES, root)
+                self.assertEqual(command.call_count, 1)
+                self.assertIn("package", command.call_args.args)
+                self.assertNotIn("publish", command.call_args.args)
+
     def test_partial_publication_never_reuploads_library(self):
         self.add("identicons")
 
@@ -282,6 +333,16 @@ class Recovery(unittest.TestCase):
                 self.check()
             self.run[field] = original
 
+    def test_recovery_uses_latest_execution_of_each_job(self):
+        self.jobs[0]["run_attempt"] = 1
+        self.jobs.append(dict(self.jobs[0], run_attempt=2, conclusion="failure"))
+        with self.assertRaises(ValueError):
+            self.check()
+        self.jobs[-1]["conclusion"] = "success"
+        self.check()
+        self.jobs[0]["conclusion"] = "failure"
+        self.check()
+
     def test_missing_failed_duplicate_and_expired(self):
         job = self.jobs.pop()
         with self.assertRaises(ValueError):
@@ -310,6 +371,53 @@ class Finalization(unittest.TestCase):
                         [dict(asset, state="starter")], [dict(asset, digest="sha256:wrong")]):
             with self.assertRaises(ValueError):
                 finalize.asset_plan(invalid, expected)
+
+    def test_draft_finalization_is_idempotent(self):
+        with tempfile.TemporaryDirectory() as work:
+            folder = Path(work)
+            (folder / "a.crate").write_bytes(b"archive")
+            (folder / "SHA256SUMS").write_bytes(b"checksums")
+            receipt = dict(version="0.2.0-rc.1", commit="commit", qualification_run="123")
+            state = []
+            calls = []
+
+            def api(path, method="GET", data=None, paginate=False):
+                calls.append(method)
+                if paginate:
+                    return [state]
+                if method == "POST":
+                    state.append(dict(
+                        id=1, tag_name=data["tag_name"], draft=True,
+                        prerelease=data["prerelease"], immutable=False, assets=[],
+                        html_url="https://github.com/example/identicons/releases/tag/v0.2.0-rc.1",
+                    ))
+                elif method == "PATCH":
+                    self.assertEqual(len(state[0]["assets"]), 2)
+                    self.assertEqual(data["make_latest"], "false")
+                    state[0].update(draft=False, immutable=True)
+                return state[0]
+
+            def upload(*args, **kwargs):
+                self.assertNotIn("--clobber", args)
+                path = Path(args[3])
+                state[0]["assets"].append(dict(
+                    name=path.name, state="uploaded",
+                    digest="sha256:" + artifacts.digest(path.read_bytes()),
+                ))
+
+            with patch.dict(os.environ, GITHUB_REPOSITORY="example/identicons"), \
+                    patch.object(finalize, "load_evidence", return_value=receipt), \
+                    patch.object(finalize, "release_notes", return_value="Notes\n"), \
+                    patch.object(finalize, "publication_plan", return_value=()), \
+                    patch.object(finalize, "api", side_effect=api), \
+                    patch.object(finalize, "gh", side_effect=upload) as gh, \
+                    patch.object(finalize.subprocess, "run") as verify:
+                finalize.finalize(folder)
+                finalize.finalize(folder)
+                self.assertEqual(gh.call_count, 2)
+                self.assertEqual(calls.count("POST"), 1)
+                self.assertEqual(calls.count("PATCH"), 1)
+                self.assertEqual(verify.call_count, 6)
 
     def test_refuse_mutable_or_wrong_release(self):
         release = dict(tag_name="v1.0.0", prerelease=False, draft=True, immutable=False)

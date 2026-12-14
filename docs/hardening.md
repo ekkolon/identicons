@@ -302,67 +302,11 @@ commit, formats, public API scope, findings and resolutions for each review.
 Revisit the review if framing, defaults, visual mapping or public types
 change.
 
-From a clean release candidate, use current stable Cargo to check both
-packages together.
+The [release guide](releases.md) defines preparation, qualification,
+publication, recovery and release verification. Release automation does
+not replace review of compatibility or security-sensitive changes.
 
-```sh
-cargo package --workspace --locked --all-features
-python3 scripts/check-packages.py
-bash scripts/check-consumer.sh
-bash scripts/check-installed-cli.sh
-python3 scripts/check-release-version.py
-cargo publish --workspace --locked --dry-run --registry crates-io
-```
-
-Cargo uses a temporary registry to check both package archives together.
-Verify that each archive contains `LICENSE-MIT` and `LICENSE-APACHE` and
-that its manifest declares `MIT OR Apache-2.0`.
-
-The manual release qualification workflow runs these package checks without
-publishing. It requires Python 3.11 or later, Node.js, Rust 1.85 and stable, and the
-`wasm32-unknown-unknown` target for Rust 1.85.
-For a joint release, both package versions and the changelog must agree.
-Record the successful CI and extended qualification runs for the exact release
-commit, and configure a protected publication environment and crates.io
-Trusted Publishing before enabling automated publication.
-
-When releasing both packages, publish `identicons` first. Wait until the
-new version appears on crates.io before publishing `identicons-cli`.
-The package installation check installs the CLI from its archive and patches
-only the library dependency to the extracted library archive. It cannot test
-the registry lockfile before publication.
-
-After both versions are available, run the read-only published package
-qualification workflow from the released commit, or run:
-
-```sh
-bash scripts/check-registry.sh
-```
-
-This installs the exact CLI version with its lockfile on Rust 1.85 and stable,
-builds fresh registry consumers, and checks the published digest and CLI
-behavior. It does not publish or modify either crate.
-
-### Prerelease publication
-
-The first publication of a new crate requires a crates.io API token.
-Publish only the intended prerelease from a clean, qualified commit.
-The source archive becomes public regardless of repository visibility.
-
-For subsequent prereleases, configure Trusted Publishing for each crate
-using the repository `ekkolon/identicons`, workflow `publish.yml` and
-environment `release`. Restrict that environment to release tags and
-enable required reviewers when supported by the repository plan.
-
-The [publication workflow](https://github.com/ekkolon/identicons/blob/main/.github/workflows/publish.yml)
-is manual and defaults to qualification only. With publication enabled,
-it requires a numbered prerelease tag matching both manifests, an ancestor
-of `main`, and successful CI, extended and package qualification for the
-same commit. The publishing job alone requests OIDC access. Cargo publishes
-the workspace in dependency order; the registry qualification follows.
-Stable versions are intentionally rejected by the publication preflight.
-
-A failed upload may leave one crate published. Inspect the registry before
-retrying; never overwrite or yank a published version merely to retry CI.
-If only the CLI remains unpublished, publish that exact qualified package
-with the intended library already available, or prepare a new prerelease.
+Ordinary CI tests packaging in an isolated worktree with an unpublished
+CI-only version. Release qualification packages the actual signed release
+commit with a pinned Cargo toolchain, checks both source archives and
+verifies the publication dry run without uploading anything.

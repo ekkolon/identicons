@@ -49,6 +49,8 @@ jobs:
             https://github.com/ekkolon.gpg -o "$RUNNER_TEMP/release-signers.gpg"
           python3 scripts/verify-release-tag.py --tag "$GITHUB_REF_NAME" --key-file "$RUNNER_TEMP/release-signers.gpg"
           if [[ "$PUBLISH" == true ]]; then
+            gh release verify --help >/dev/null
+            gh release verify-asset --help >/dev/null
             [[ "$IMMUTABILITY_CONFIRMED" == true ]] || {
               echo "Enable repository release immutability and set RELEASE_IMMUTABILITY_CONFIRMED=true."
               exit 1
