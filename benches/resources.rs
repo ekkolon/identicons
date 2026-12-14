@@ -2,11 +2,13 @@
 
 use std::{hint::black_box, io};
 
-use identicons::{Identicon, Layout, PngFormat, Renderer, VisualConfig, VisualProfile};
+use identicons::{Layout, PngFormat, Renderer, VisualConfig, VisualProfile};
 
 fn main() -> Result<(), Box<dyn std::error::Error>> {
-    let mut args = std::env::args().skip(1);
-    let operation = args.next().ok_or("missing operation")?;
+    let mut args = std::env::args().skip(1).filter(|arg| arg != "--bench");
+    let Some(operation) = args.next() else {
+        return Ok(());
+    };
     let edge: u32 = args.next().ok_or("missing edge")?.parse()?;
     let profile = match args.next().as_deref() {
         Some("avatar") => VisualProfile::AvatarV1,
@@ -41,7 +43,11 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
         "png-collected" => {
             black_box(renderer.to_png(PngFormat::Indexed1)?);
         }
-        "svg" => renderer.write_svg(&mut String::new())?,
+        "svg" => {
+            let mut output = String::new();
+            renderer.write_svg(&mut output)?;
+            black_box(output);
+        }
         _ => return Err("unknown operation".into()),
     }
     Ok(())

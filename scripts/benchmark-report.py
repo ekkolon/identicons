@@ -75,6 +75,7 @@ def main():
     parser.add_argument("--allocations", action="store_true")
     args = parser.parse_args()
     args.output.mkdir(parents=True, exist_ok=True)
+    os.environ["LC_ALL"] = "C"
     executable = build_probe()
     host = {
         "commit": capture("git", "rev-parse", "HEAD"),
