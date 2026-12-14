@@ -42,10 +42,11 @@ fuzz_target!(|bytes: &[u8]| {
     let Ok(renderer) = Renderer::new(&icon, layout) else {
         return;
     };
-    let mut image = vec![0; renderer.rgb_len()];
+    let mut image = vec![0xa5; renderer.rgb_len()];
     let mut scanline = vec![0; renderer.rgb_row_len()];
     let end = image.len() - 1;
     assert!(renderer.render_rgb_into(&mut image[..end]).is_err());
+    assert!(image.iter().all(|&byte| byte == 0xa5));
     renderer.render_rgb_into(&mut image).unwrap();
     assert_eq!(renderer.render_rgb().unwrap(), image);
     let y = usize::from(flags) % edge as usize;
@@ -54,6 +55,46 @@ fuzz_target!(|bytes: &[u8]| {
         scanline,
         image.chunks_exact(renderer.rgb_row_len()).nth(y).unwrap()
     );
+
+    let grid = icon.pattern().grid();
+    let edge = edge as usize;
+    let pitch = (edge - 2 * layout.margin() as usize) / grid;
+    let origin = (edge - grid * pitch) / 2;
+    for (index, pixel) in image.chunks_exact(3).enumerate() {
+        let (x, y) = (index % edge, index / edge);
+        let filled = x >= origin
+            && y >= origin
+            && icon.pattern().is_filled((y - origin) / pitch, (x - origin) / pitch);
+        assert_eq!(
+            pixel,
+            if filled {
+                icon.color()
+            } else {
+                icon.background()
+            }
+        );
+    }
+
+    let stride = renderer.rgba_row_len() + usize::from(flags % 9);
+    let mut rgba = vec![0xa5; stride * edge];
+    renderer.render_rgba_strided(stride, &mut rgba).unwrap();
+    for (row, rgb) in rgba
+        .chunks_exact(stride)
+        .zip(image.chunks_exact(renderer.rgb_row_len()))
+    {
+        for (pixel, expected) in row[..renderer.rgba_row_len()]
+            .chunks_exact(4)
+            .zip(rgb.chunks_exact(3))
+        {
+            assert_eq!(&pixel[..3], expected);
+            assert_eq!(pixel[3], 255);
+        }
+        assert!(
+            row[renderer.rgba_row_len()..]
+                .iter()
+                .all(|&byte| byte == 0xa5)
+        );
+    }
 
     if flags & 8 == 0 {
         let mut svg = String::new();
@@ -65,8 +106,13 @@ fuzz_target!(|bytes: &[u8]| {
         } else {
             PngFormat::Indexed1
         };
-        renderer
-            .write_png_with_format(std::io::sink(), format)
-            .unwrap();
+        let bytes = renderer.to_png(format).unwrap();
+        let mut decoder = png::Decoder::new(std::io::Cursor::new(bytes));
+        decoder.set_transformations(png::Transformations::EXPAND);
+        let mut reader = decoder.read_info().unwrap();
+        let mut decoded = vec![0; renderer.rgb_len()];
+        let frame = reader.next_frame(&mut decoded).unwrap();
+        assert_eq!(frame.buffer_size(), image.len());
+        assert_eq!(decoded, image);
     }
 });

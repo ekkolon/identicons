@@ -37,10 +37,11 @@ CI treats rustdoc warnings as errors.
 | CLI input or file handling | Check stream lengths, input aliases, output failures and the [documented examples](../cli/README.md). |
 | Cargo features or dependencies | Review the [dependency graphs](#dependencies-and-portability) and test a fresh consumer at the minimum Rust version. |
 
-The [extended workflow](../.github/workflows/extended.yml) runs weekly
-and on manual dispatch. It runs the distribution test, two Miri tests
+The [extended workflow](../.github/workflows/extended.yml) runs weekly,
+on changes to fuzz targets, and on manual dispatch. It runs the distribution test, two Miri tests
 for hashing errors and raster bounds, and the `identity`, `render` and
-`cli` fuzz targets for 90 seconds each. The workflow pins the nightly
+`cli` fuzz targets for 90 seconds each. Rendering fuzzing checks an independent
+pixel calculation, padding preservation and decoded PNG equivalence. The workflow pins the nightly
 toolchain and cargo-fuzz version.
 
 ## Reviewing compatibility

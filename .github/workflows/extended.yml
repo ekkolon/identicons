@@ -1,6 +1,10 @@
 name: extended qualification
 on:
   workflow_dispatch:
+  push:
+    paths:
+      - 'fuzz/**'
+      - '.github/workflows/extended.yml'
   schedule:
     - cron: "31 3 * * 1"
 
