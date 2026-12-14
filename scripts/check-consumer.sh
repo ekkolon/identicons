@@ -67,3 +67,88 @@ EOF
         done
     )
 done
+
+# Link and execute the core with no standard library and no global allocator.
+# Merely building a no_std rlib would not detect every accidental allocation.
+consumer="$work/no-alloc"
+mkdir -p "$consumer/src"
+cat > "$consumer/Cargo.toml" <<EOF
+[package]
+name = "identicons-no-alloc"
+version = "0.0.0"
+edition = "2024"
+publish = false
+
+[lib]
+crate-type = ["cdylib"]
+
+[dependencies]
+identicons = { path = "$package", default-features = false, features = ["svg"] }
+
+[profile.release]
+panic = "abort"
+EOF
+cat > "$consumer/src/lib.rs" <<'EOF'
+#![no_std]
+
+use core::fmt::{self, Write};
+use identicons::{Identicon, IdentityHasher, Layout, Renderer, VisualProfile};
+
+#[panic_handler]
+fn panic(_: &core::panic::PanicInfo<'_>) -> ! {
+    core::arch::wasm32::unreachable()
+}
+
+struct Counter(usize);
+
+impl Write for Counter {
+    fn write_str(&mut self, text: &str) -> fmt::Result {
+        self.0 += text.len();
+        Ok(())
+    }
+}
+
+// This export belongs only to the isolated WebAssembly test consumer.
+#[unsafe(no_mangle)]
+pub extern "C" fn qualify() -> u32 {
+    let mut hasher = IdentityHasher::new(b"example", 5);
+    hasher.update(b"al").unwrap();
+    hasher.update(b"ice").unwrap();
+    let icon = Identicon::from_identity(hasher.finalize().unwrap());
+    assert_eq!(icon, Identicon::in_namespace(b"example", b"alice"));
+
+    let layout = Layout::for_profile(16, VisualProfile::AvatarV1).unwrap();
+    let renderer = Renderer::new(&icon, layout).unwrap();
+    let mut rgb = [0; 16 * 16 * 3];
+    let mut rgba = [0; 16 * 16 * 4];
+    renderer.render_rgb_into(&mut rgb).unwrap();
+    renderer.render_rgba_into(&mut rgba).unwrap();
+
+    for (rgb, rgba) in rgb.chunks_exact(3).zip(rgba.chunks_exact(4)) {
+        assert_eq!(rgb, &rgba[..3]);
+        assert_eq!(rgba[3], 255);
+    }
+
+    let mut ascii = Counter(0);
+    icon.pattern().write_ascii(&mut ascii).unwrap();
+    assert_eq!(ascii.0, 15 * 16);
+    let mut svg = Counter(0);
+    renderer.write_svg(&mut svg).unwrap();
+    assert!(svg.0 > 100);
+    0
+}
+EOF
+(
+    cd "$consumer"
+    CARGO_TARGET_DIR="$work/no-alloc-target" cargo +1.85.0 build \
+        --release --target wasm32-unknown-unknown
+)
+node --input-type=module - "$work/no-alloc-target/wasm32-unknown-unknown/release/identicons_no_alloc.wasm" <<'EOF'
+import { readFileSync } from 'node:fs';
+
+const { instance } = await WebAssembly.instantiate(readFileSync(process.argv[2]));
+if (instance.exports.qualify() !== 0) {
+    throw new Error('allocation-free consumer qualification failed');
+}
+console.log('allocation-free WebAssembly consumer passed');
+EOF

@@ -130,6 +130,7 @@ jobs:
       - uses: dtolnay/rust-toolchain@d915a31d3cb64096b97269d1c7dd6373c82e7d31
         with: { toolchain: stable }
       - run: rustup toolchain install 1.85.0 --profile minimal
+      - run: rustup target add --toolchain 1.85.0 wasm32-unknown-unknown
       - run: cargo package -p identicons --locked --no-verify
       - name: Test fresh consumers of the packaged library
         run: bash scripts/check-consumer.sh
