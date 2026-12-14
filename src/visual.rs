@@ -78,18 +78,18 @@ impl<'a> Palette<'a> {
     /// if entries repeat, or if an entry has insufficient contrast.
     pub fn new(colors: &'a [[u8; 3]], background: [u8; 3]) -> Result<Self, PaletteError> {
         if !colors.len().is_power_of_two() || colors.len() > 64 {
-            return Err(PaletteError(PaletteIssue::Length));
+            return Err(PaletteError(PaletteErrorKind::Length));
         }
         let background_luminance = luminance(background);
         for (index, &color) in colors.iter().enumerate() {
             if colors[..index].contains(&color) {
-                return Err(PaletteError(PaletteIssue::Duplicate(index + 1)));
+                return Err(PaletteError(PaletteErrorKind::Duplicate(index + 1)));
             }
             let foreground_luminance = luminance(color);
             if foreground_luminance.max(background_luminance)
                 < 3 * foreground_luminance.min(background_luminance)
             {
-                return Err(PaletteError(PaletteIssue::Contrast(index + 1)));
+                return Err(PaletteError(PaletteErrorKind::Contrast(index + 1)));
             }
         }
         Ok(Self { colors, background })
@@ -113,30 +113,43 @@ fn luminance(rgb: [u8; 3]) -> u64 {
     2126 * r + 7152 * g + 722 * b + 500_000_000
 }
 
+/// The reason for a [`PaletteError`].
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
-enum PaletteIssue {
+#[non_exhaustive]
+pub enum PaletteErrorKind {
+    /// The length is outside 1–64 or is not a power of two.
     Length,
+    /// The one-based entry repeats an earlier foreground.
     Duplicate(usize),
+    /// The one-based entry has insufficient contrast.
     Contrast(usize),
+}
+
+impl PaletteError {
+    /// Inspect the failure without parsing its display text.
+    #[must_use]
+    pub const fn kind(&self) -> PaletteErrorKind {
+        self.0
+    }
 }
 
 /// A palette violates the length, uniqueness or contrast contract.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
-pub struct PaletteError(PaletteIssue);
+pub struct PaletteError(PaletteErrorKind);
 
 impl fmt::Display for PaletteError {
     fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
         match self.0 {
-            PaletteIssue::Length => {
+            PaletteErrorKind::Length => {
                 f.write_str("palette length must be a power of two from 1 through 64")
             }
-            PaletteIssue::Duplicate(entry) => {
+            PaletteErrorKind::Duplicate(entry) => {
                 write!(
                     f,
                     "foreground entry {entry} duplicates an earlier palette entry"
                 )
             }
-            PaletteIssue::Contrast(entry) => write!(
+            PaletteErrorKind::Contrast(entry) => write!(
                 f,
                 "foreground entry {entry} has contrast below 3:1 against the background"
             ),
@@ -310,7 +323,7 @@ impl Identicon {
     /// Derive a default avatar from a decimal ID in the empty namespace.
     ///
     /// Equivalent to hashing its canonical decimal ASCII bytes with
-    /// [Self::from_seed]. For namespaced IDs use [IdentityDigest::from_user_id].
+    /// [`Self::from_seed`]. For namespaced IDs use [`IdentityDigest::from_user_id`].
     #[must_use]
     pub fn from_user_id(id: u64) -> Self {
         Self::from_identity(IdentityDigest::from_user_id(b"", id))

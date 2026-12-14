@@ -51,11 +51,14 @@ fn writer_failure_is_propagated() {
             Ok(())
         }
     }
-    assert!(
-        Identicon::from_seed(b"example")
-            .write_png(BrokenWriter)
-            .is_err()
+    let err = Identicon::from_seed(b"example")
+        .write_png(BrokenWriter)
+        .unwrap_err();
+    assert_eq!(
+        err.kind(),
+        identicons::PngErrorKind::Io(std::io::ErrorKind::Other)
     );
+    assert!(std::error::Error::source(&err).is_some());
 }
 
 #[test]
@@ -89,7 +92,11 @@ fn odd_layout_and_late_io_failure() {
     assert_eq!(rgb, renderer.render_rgb().unwrap());
     assert!(png.windows(4).any(|chunk| chunk == b"IEND"));
 
-    assert!(renderer.write_png(Limited(png.len() - 3)).is_err());
+    let err = renderer.write_png(Limited(png.len() - 3)).unwrap_err();
+    assert_eq!(
+        err.kind(),
+        identicons::PngErrorKind::Io(std::io::ErrorKind::Other)
+    );
 }
 
 #[test]

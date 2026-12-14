@@ -233,3 +233,58 @@ fn cell_iterator_keeps_exact_length_when_skipping_rows() {
         assert_eq!(cells.next(), None);
     }
 }
+
+#[test]
+fn validation_errors_retain_actionable_details() {
+    use identicons::{LayoutErrorKind, PaletteErrorKind, RenderErrorKind};
+    let icon = Identicon::from_seed(b"alice");
+    assert_eq!(
+        Layout::new(0, 0).unwrap_err().kind(),
+        LayoutErrorKind::Edge(0)
+    );
+    assert_eq!(
+        Layout::new(18, 9).unwrap_err().kind(),
+        LayoutErrorKind::Margin {
+            edge: 18,
+            margin: 9
+        }
+    );
+    assert_eq!(
+        Renderer::new(&icon, Layout::new(16, 1).unwrap())
+            .unwrap_err()
+            .kind(),
+        LayoutErrorKind::Grid {
+            available: 14,
+            required: 15
+        }
+    );
+    assert_eq!(
+        Palette::new(&[], [0; 3]).unwrap_err().kind(),
+        PaletteErrorKind::Length
+    );
+    assert_eq!(
+        Palette::new(&[[255; 3]; 2], [0; 3]).unwrap_err().kind(),
+        PaletteErrorKind::Duplicate(2)
+    );
+    assert_eq!(
+        Palette::new(&[[255; 3], [0; 3]], [0; 3])
+            .unwrap_err()
+            .kind(),
+        PaletteErrorKind::Contrast(2)
+    );
+    let renderer = Renderer::with_default_layout(&icon);
+    assert_eq!(
+        renderer.render_rgb_row(420, &mut []).unwrap_err().kind(),
+        RenderErrorKind::Row {
+            row: 420,
+            edge: 420
+        }
+    );
+    assert_eq!(
+        renderer.render_rgb_row(0, &mut []).unwrap_err().kind(),
+        RenderErrorKind::Buffer {
+            actual: 0,
+            expected: 1260
+        }
+    );
+}

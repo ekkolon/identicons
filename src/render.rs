@@ -25,17 +25,18 @@ impl Layout {
     /// cannot be represented on this platform.
     pub fn new(edge: u32, margin: u32) -> Result<Self, LayoutError> {
         if edge == 0 || edge > Self::MAX_EDGE {
-            return Err(LayoutError(LayoutIssue::Edge(edge)));
+            return Err(LayoutError(LayoutErrorKind::Edge(edge)));
         }
         if margin > (edge - 1) / 2 {
-            return Err(LayoutError(LayoutIssue::Margin { edge, margin }));
+            return Err(LayoutError(LayoutErrorKind::Margin { edge, margin }));
         }
-        let edge_len = usize::try_from(edge).map_err(|_| LayoutError(LayoutIssue::BufferSize))?;
+        let edge_len =
+            usize::try_from(edge).map_err(|_| LayoutError(LayoutErrorKind::BufferSize))?;
         edge_len
             .checked_mul(edge_len)
             .and_then(|pixels| pixels.checked_mul(3))
             .filter(|&bytes| isize::try_from(bytes).is_ok())
-            .ok_or(LayoutError(LayoutIssue::BufferSize))?;
+            .ok_or(LayoutError(LayoutErrorKind::BufferSize))?;
         Ok(Self { edge, margin })
     }
 
@@ -50,10 +51,10 @@ impl Layout {
     /// range or smaller than the selected grid.
     pub fn for_profile(edge: u32, profile: VisualProfile) -> Result<Self, LayoutError> {
         let grid =
-            u32::try_from(profile.grid()).map_err(|_| LayoutError(LayoutIssue::BufferSize))?;
+            u32::try_from(profile.grid()).map_err(|_| LayoutError(LayoutErrorKind::BufferSize))?;
         let available = edge
             .checked_sub(grid)
-            .ok_or(LayoutError(LayoutIssue::Grid {
+            .ok_or(LayoutError(LayoutErrorKind::Grid {
                 available: edge,
                 required: profile.grid(),
             }))?;
@@ -87,27 +88,53 @@ impl Default for Layout {
 
 /// A raster size or margin cannot preserve the selected pattern.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
-pub struct LayoutError(LayoutIssue);
+pub struct LayoutError(LayoutErrorKind);
 
+/// The reason for a [`LayoutError`].
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
-enum LayoutIssue {
+#[non_exhaustive]
+pub enum LayoutErrorKind {
+    /// The requested edge is outside the supported range.
     Edge(u32),
-    Margin { edge: u32, margin: u32 },
+    /// The minimum margin consumes the drawing area.
+    Margin {
+        /// Requested edge in pixels.
+        edge: u32,
+        /// Requested margin in pixels.
+        margin: u32,
+    },
+    /// The platform cannot represent a buffer of this size.
     BufferSize,
-    Grid { available: u32, required: usize },
+    /// The drawing area cannot fit one pixel per cell.
+    Grid {
+        /// Drawing width in pixels.
+        available: u32,
+        /// Minimum width in pixels.
+        required: usize,
+    },
+}
+
+impl LayoutError {
+    /// Inspect the failure without parsing its display text.
+    #[must_use]
+    pub const fn kind(&self) -> LayoutErrorKind {
+        self.0
+    }
 }
 
 impl fmt::Display for LayoutError {
     fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
         match self.0 {
-            LayoutIssue::Edge(edge) => {
+            LayoutErrorKind::Edge(edge) => {
                 write!(f, "edge {edge} px must be in 1..={}", Layout::MAX_EDGE)
             }
-            LayoutIssue::Margin { edge, margin } => {
+            LayoutErrorKind::Margin { edge, margin } => {
                 write!(f, "margin {margin} px leaves no drawing area at {edge} px")
             }
-            LayoutIssue::BufferSize => f.write_str("RGB buffer size exceeds this platform's limit"),
-            LayoutIssue::Grid {
+            LayoutErrorKind::BufferSize => {
+                f.write_str("RGB buffer size exceeds this platform's limit")
+            }
+            LayoutErrorKind::Grid {
                 available,
                 required,
             } => {
@@ -124,19 +151,41 @@ impl core::error::Error for LayoutError {}
 
 /// A row or buffer is outside the renderer's specified bounds.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
-pub struct RenderError(RenderIssue);
+pub struct RenderError(RenderErrorKind);
 
+/// The reason for a [`RenderError`].
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
-enum RenderIssue {
-    Row { row: usize, edge: u32 },
-    Buffer { actual: usize, expected: usize },
+#[non_exhaustive]
+pub enum RenderErrorKind {
+    /// The requested row is outside the image.
+    Row {
+        /// Zero-based row requested.
+        row: usize,
+        /// Image height in pixels.
+        edge: u32,
+    },
+    /// The output slice must have the exact required size.
+    Buffer {
+        /// Supplied length in bytes.
+        actual: usize,
+        /// Required length in bytes.
+        expected: usize,
+    },
+}
+
+impl RenderError {
+    /// Inspect the failure without parsing its display text.
+    #[must_use]
+    pub const fn kind(&self) -> RenderErrorKind {
+        self.0
+    }
 }
 
 impl fmt::Display for RenderError {
     fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
         match self.0 {
-            RenderIssue::Row { row, edge } => write!(f, "row {row} is outside 0..{edge}"),
-            RenderIssue::Buffer { actual, expected } => {
+            RenderErrorKind::Row { row, edge } => write!(f, "row {row} is outside 0..{edge}"),
+            RenderErrorKind::Buffer { actual, expected } => {
                 write!(f, "RGB buffer has {actual} bytes, expected {expected}")
             }
         }
@@ -167,7 +216,7 @@ impl<'a> Renderer<'a> {
         let grid = icon.pattern().grid();
         let available = layout.edge - layout.margin * 2;
         if (available as usize) < grid {
-            return Err(LayoutError(LayoutIssue::Grid {
+            return Err(LayoutError(LayoutErrorKind::Grid {
                 available,
                 required: grid,
             }));
@@ -218,7 +267,7 @@ impl<'a> Renderer<'a> {
     /// Returns an error without writing if the row or buffer length is invalid.
     pub fn render_rgb_row(&self, row: usize, output: &mut [u8]) -> Result<(), RenderError> {
         if row >= self.edge as usize {
-            return Err(RenderError(RenderIssue::Row {
+            return Err(RenderError(RenderErrorKind::Row {
                 row,
                 edge: self.edge,
             }));
@@ -586,7 +635,7 @@ fn check_buffer(actual: usize, expected: usize) -> Result<(), RenderError> {
     if actual == expected {
         Ok(())
     } else {
-        Err(RenderError(RenderIssue::Buffer { actual, expected }))
+        Err(RenderError(RenderErrorKind::Buffer { actual, expected }))
     }
 }
 
@@ -659,7 +708,32 @@ enum PngIssue {
 pub struct PngError(PngIssue);
 
 #[cfg(feature = "png")]
+/// The stage or I/O category of a [`PngError`].
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+#[non_exhaustive]
+pub enum PngErrorKind {
+    /// Reserving the scanline failed.
+    Allocation,
+    /// The encoder returned a non-I/O error.
+    Encoding,
+    /// Writing the PNG failed, including errors reported through the encoder.
+    Io(std::io::ErrorKind),
+}
+
+#[cfg(feature = "png")]
 impl PngError {
+    /// Classify the failure while keeping the original error in the source chain.
+    #[must_use]
+    pub fn kind(&self) -> PngErrorKind {
+        match &self.0 {
+            PngIssue::Scanline(_) => PngErrorKind::Allocation,
+            PngIssue::Io(err) | PngIssue::Encoding(png::EncodingError::IoError(err)) => {
+                PngErrorKind::Io(err.kind())
+            }
+            PngIssue::Encoding(_) => PngErrorKind::Encoding,
+        }
+    }
+
     fn encode(err: png::EncodingError) -> Self {
         Self(PngIssue::Encoding(err))
     }
