@@ -191,10 +191,13 @@ impl IdentityHasher {
     /// Returns an error without changing the state if the chunk exceeds the
     /// declared number of remaining bytes.
     pub fn update(&mut self, seed: &[u8]) -> Result<(), SeedLengthError> {
-        let remaining = self
-            .remaining
-            .checked_sub(seed.len() as u64)
-            .ok_or(SeedLengthError(()))?;
+        let supplied = seed.len() as u64;
+        let remaining = self.remaining.checked_sub(supplied).ok_or(SeedLengthError(
+            SeedLengthErrorKind::Oversized {
+                remaining: self.remaining,
+                supplied,
+            },
+        ))?;
         self.state.update(seed);
         self.remaining = remaining;
         Ok(())
@@ -207,7 +210,9 @@ impl IdentityHasher {
     /// Returns an error if fewer than the declared bytes were supplied.
     pub fn finalize(self) -> Result<IdentityDigest, SeedLengthError> {
         if self.remaining != 0 {
-            return Err(SeedLengthError(()));
+            return Err(SeedLengthError(SeedLengthErrorKind::Incomplete {
+                remaining: self.remaining,
+            }));
         }
         Ok(IdentityDigest(self.state.finalize().into()))
     }
@@ -215,11 +220,48 @@ impl IdentityHasher {
 
 /// The supplied seed bytes did not match the declared byte length.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
-pub struct SeedLengthError(());
+pub struct SeedLengthError(SeedLengthErrorKind);
+
+/// The reason a streaming seed did not match its declared length.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+#[non_exhaustive]
+pub enum SeedLengthErrorKind {
+    /// An update was rejected without consuming any bytes.
+    Oversized {
+        /// Bytes still expected before the rejected update.
+        remaining: u64,
+        /// Bytes supplied by the rejected update.
+        supplied: u64,
+    },
+    /// Finalization was attempted before supplying the complete seed.
+    Incomplete {
+        /// Bytes still expected at finalization.
+        remaining: u64,
+    },
+}
+
+impl SeedLengthError {
+    /// Inspect the failure without parsing its display text.
+    #[must_use]
+    pub const fn kind(&self) -> SeedLengthErrorKind {
+        self.0
+    }
+}
 
 impl fmt::Display for SeedLengthError {
     fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
-        f.write_str("seed length differs from the declared byte length")
+        match self.0 {
+            SeedLengthErrorKind::Oversized {
+                remaining,
+                supplied,
+            } => write!(
+                f,
+                "seed update supplied {supplied} bytes but only {remaining} remain"
+            ),
+            SeedLengthErrorKind::Incomplete { remaining } => {
+                write!(f, "seed is missing {remaining} declared bytes")
+            }
+        }
     }
 }
 

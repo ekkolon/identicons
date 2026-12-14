@@ -139,3 +139,23 @@ fn decimal_ids_share_exact_seed_semantics() {
         );
     }
 }
+
+#[test]
+fn streaming_errors_identify_the_invalid_transition() {
+    use identicons::SeedLengthErrorKind;
+
+    let mut hasher = IdentityHasher::new(b"files", 3);
+    hasher.update(b"a").unwrap();
+    assert_eq!(
+        hasher.update(b"bcd").unwrap_err().kind(),
+        SeedLengthErrorKind::Oversized {
+            remaining: 2,
+            supplied: 3,
+        }
+    );
+    assert_eq!(hasher.remaining(), 2);
+    assert_eq!(
+        hasher.finalize().unwrap_err().kind(),
+        SeedLengthErrorKind::Incomplete { remaining: 2 }
+    );
+}
