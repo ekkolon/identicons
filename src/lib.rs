@@ -57,7 +57,8 @@
 //! ```
 //!
 //! RGB8 and opaque RGBA8 output support tightly packed rows and caller-owned
-//! strided buffers. Use [`Pattern::rows`] or [`Pattern::cells`] to implement
+//! strided buffers. One-bit indexed buffers store background as zero and
+//! foreground as one, with the most significant bit first. Use [`Pattern::rows`] or [`Pattern::cells`] to implement
 //! custom drawing. A layout must preserve at least one pixel per cell.
 //!
 //! # Cargo features

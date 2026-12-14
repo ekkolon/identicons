@@ -141,9 +141,10 @@ pixel left over goes to the bottom and right margins.
 RGB8 output stores red, green and blue bytes for each pixel, in row-major
 order from the top left. RGBA8 appends an alpha byte of 255 to each
 pixel. Strided output preserves the same active pixels and leaves
-padding and trailing bytes untouched. One-bit indexed PNG uses index 0 for background
+padding and trailing bytes untouched. Packed indexed buffers and one-bit indexed PNG use index 0 for background
 and 1 for foreground. PNG packs the leftmost pixel into the most significant
-bit of each scanline's first byte. Both PNG modes decode to the same RGB8
+bit of each scanline's first byte. Each row is byte-aligned; unused low
+bits at the end of a packed row are zero. Both PNG modes decode to the same RGB8
 pixels. PNG output declares the sRGB source color space. Encoder versions and compression settings can change file bytes.
 
 SVG uses the same edge and cell coordinates. The renderer draws a solid

@@ -79,6 +79,7 @@ fn rendering() {
             let renderer = Renderer::new(&icon, Layout::new(edge, edge / 14).unwrap()).unwrap();
             let mut pixels = vec![0; renderer.rgb_len()];
             let mut rgba = vec![0; renderer.rgba_len()];
+            let mut indexed = vec![0; renderer.indexed_len()];
             let stride = renderer.rgb_row_len() + 16;
             let mut strided = vec![0; stride * edge as usize];
             let mut svg = String::new();
@@ -92,6 +93,11 @@ fn rendering() {
             measure("RGB8 strided", 4_000, || {
                 renderer
                     .render_rgb_strided(stride, black_box(&mut strided))
+                    .unwrap();
+            });
+            measure("Indexed1 preallocated", 4_000, || {
+                renderer
+                    .render_indexed_into(black_box(&mut indexed))
                     .unwrap();
             });
             measure("RGB8 allocating", 4_000, || {
