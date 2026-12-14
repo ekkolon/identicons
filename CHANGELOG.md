@@ -1,6 +1,9 @@
 # Changelog
 
-## 0.2.0
+## 0.2.0-alpha.1
+
+Initial prerelease for package and publication qualification. The V1 format
+is unchanged from the development branch; the public API is not yet frozen.
 
 ### Migrating from 0.1.0
 
