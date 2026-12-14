@@ -232,11 +232,11 @@ Copying the first row of each band did not consistently help at small
 sizes. The allocating renderer uses a separate path when the cell pitch
 is one or two pixels. Include small sizes when changing that code.
 
-## Before releasing V1
+## Release checklist
 
 Independent cryptographic and API review remains open. Record the reviewer,
-commit, formats, public API scope, findings and resolutions before freezing
-V1. Revisit the review if framing, defaults, visual mapping or public types
+commit, formats, public API scope, findings and resolutions for each review.
+Revisit the review if framing, defaults, visual mapping or public types
 change.
 
 From a clean release candidate, use current stable Cargo to check both
@@ -247,8 +247,11 @@ cargo package --workspace --locked --all-features
 cargo publish --workspace --locked --dry-run
 ```
 
-Workspace packaging uses a temporary registry so the CLI can resolve the
-packaged library before it appears on crates.io. Inspect both archives
-and check the resolved library version. Publish `identicons` first and
-wait for it to appear in the registry before publishing `identicons-cli`.
-The executable remains `identicon`.
+Cargo uses a temporary registry to check both package archives together.
+Verify that each archive contains `LICENSE-MIT` and `LICENSE-APACHE` and
+that its manifest declares `MIT OR Apache-2.0`.
+
+When releasing both packages, publish `identicons` first. Wait until the
+new version appears on crates.io before publishing `identicons-cli`.
+Check that the CLI resolves the intended library version and installs
+the `identicon` executable.

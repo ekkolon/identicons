@@ -3,19 +3,20 @@
 Create a PNG or SVG avatar from a number, a string or the contents of a file.
 The command runs locally and writes a PNG by default.
 
-## Install from source
+## Installation
 
-From the repository root, use Rust 1.85 or later to install the
-`identicons-cli` package. The executable is called `identicon`.
+Install [`identicons-cli`](https://crates.io/crates/identicons-cli) from
+crates.io with Rust 1.85 or later. The executable is called `identicon`.
 
 ```sh
-cargo install --locked --path cli
-identicon --seed alice -o alice.png
+cargo install identicons-cli --locked
 ```
 
-To try the command without installing it, run
-`cargo run --locked -p identicons-cli -- --seed alice -o alice.png`
-from the repository root.
+To create your first avatar, run the following command.
+
+```sh
+identicon --seed alice -o alice.png
+```
 
 ## Choose one input
 
@@ -122,9 +123,17 @@ Shell history and process listings can expose command-line arguments.
 A public avatar or digest also lets someone test guesses for the seed.
 Use opaque identifiers and never rely on an image to authenticate a user.
 
-See the [library guide](../README.md), [V1 format](../docs/formats.md)
+See the [Rust library](https://crates.io/crates/identicons), [V1 format](../docs/formats.md)
 and [security policy](../SECURITY.md).
 
 ## License
 
-[MIT](LICENSE)
+You may use this software under either the [MIT License](LICENSE-MIT)
+or the [Apache License, Version 2.0](LICENSE-APACHE), at your option.
+
+## Contributions
+
+Unless you explicitly state otherwise, any contribution you intentionally
+submit for inclusion in this project, as defined in the Apache License,
+Version 2.0, is dual-licensed under the same terms, without additional
+terms or conditions.
