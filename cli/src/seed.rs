@@ -6,10 +6,7 @@ use crate::args::Source;
 
 pub(super) fn identity(source: &Source, namespace: &[u8]) -> Result<IdentityDigest, String> {
     match source {
-        Source::Id(id) => Ok(IdentityDigest::in_namespace(
-            namespace,
-            id.to_string().as_bytes(),
-        )),
+        Source::Id(id) => Ok(IdentityDigest::from_user_id(namespace, *id)),
         Source::Seed(seed) => Ok(IdentityDigest::in_namespace(namespace, seed.as_bytes())),
         Source::File(path) => {
             file_identity(path, namespace).map_err(|err| format!("{}: {err}", path.display()))
