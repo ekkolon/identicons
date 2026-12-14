@@ -39,7 +39,7 @@ Apache License, Version 2.0, at your option.
 - Added rendering into caller-owned RGB8 buffers or individual scanlines,
   SVG formatting and streaming PNG output. PNG supports RGB8 and one-bit
   indexed colour with fast or compact compression.
-- Added `kind()` to palette, layout, rendering and PNG errors.
+- Added `kind()` to streaming seed length, palette, layout, rendering and PNG errors.
 - Collect PNG output with fallible buffer growth; encoder-internal
   allocations may still be infallible.
 

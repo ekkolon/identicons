@@ -25,7 +25,9 @@ mod render;
 mod visual;
 
 #[doc(inline)]
-pub use identity::{IdentityDigest, IdentityHasher, ParseIdentityError, SeedLengthError};
+pub use identity::{
+    IdentityDigest, IdentityHasher, ParseIdentityError, SeedLengthError, SeedLengthErrorKind,
+};
 #[doc(inline)]
 pub use render::{Layout, LayoutError, LayoutErrorKind, RenderError, RenderErrorKind, Renderer};
 #[cfg(feature = "png")]
