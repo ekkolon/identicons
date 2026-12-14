@@ -1,7 +1,13 @@
 # V1 mathematical model
 
-Run from the repository root with the pinned Lean toolchain, stable Rust
-and Python 3.10 or later.
+Install [Elan](https://lean-lang.org/install/), stable Rust and Python 3.10
+or later. Elan selects the Lean version in `lean-toolchain` and supplies Lake.
+If your shell cannot find `lake` after installing Elan, run
+`export PATH="${ELAN_HOME:-$HOME/.elan}/bin:$PATH"` on Linux or macOS.
+
+Run from the repository root. The comparison script also builds the model
+when invoked directly. It looks for Lake on PATH and then in Elan's bin
+directory.
 
 ```sh
 cargo build --locked -p identicons-cli

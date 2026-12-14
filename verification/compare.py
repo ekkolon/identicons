@@ -1,8 +1,10 @@
 """Compare the Lean model with the built CLI. Run from verification/."""
 
+import argparse
 import json
+import os
+import shutil
 import subprocess
-import sys
 from hashlib import sha3_512
 from pathlib import Path
 
@@ -22,7 +24,28 @@ def visual_block(digest, profile, domain):
     ).digest()
 
 
+def find_lake():
+    lake = shutil.which("lake")
+    if lake:
+        return lake
+    home = Path(os.environ.get("ELAN_HOME") or Path.home() / ".elan")
+    lake = shutil.which("lake", path=str(home / "bin"))
+    if not lake:
+        raise SystemExit(
+            "Lake was not found. Install Elan (https://lean-lang.org/install/) "
+            f"or add the directory containing lake to PATH. Checked {home / 'bin'}."
+        )
+    return lake
+
+
 def main(binary):
+    lake = find_lake()
+    if not shutil.which(binary):
+        raise SystemExit(
+            f"Cannot run {binary}. Build the CLI with cargo build --locked -p identicons-cli."
+        )
+    # Build imports before collecting fixtures, including on a fresh checkout.
+    subprocess.run([lake, "build"], check=True)
     vectors = json.loads(Path("../tests/conformance-v1.json").read_text(encoding="utf-8"))
     fixtures = []
     observed = []
@@ -45,7 +68,7 @@ def main(binary):
         observed.append(lines)
 
     results = subprocess.check_output(
-        ["lake", "env", "lean", "--run", "Compare.lean"],
+        [lake, "env", "lean", "--run", "Compare.lean"],
         input="\n".join(fixtures) + "\n", text=True
     ).splitlines()
     for (value, profile, grid), lines, result in zip(cases(), observed, results, strict=True):
@@ -61,4 +84,9 @@ def main(binary):
 
 
 if __name__ == "__main__":
-    main(sys.argv[1])
+    parser = argparse.ArgumentParser(description=__doc__)
+    parser.add_argument("binary", help="path to the identicon executable")
+    try:
+        main(parser.parse_args().binary)
+    except subprocess.CalledProcessError as error:
+        raise SystemExit(error.stdout or str(error)) from None
