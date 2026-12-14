@@ -5,17 +5,25 @@ same user the same avatar across sessions without storing an image or
 contacting a service.
 
 The library works in `no_std` projects. By default it needs no allocator.
-For a terminal or shell script, use the [`identicon` command](cli/README.md).
+See the [API documentation](https://docs.rs/identicons/) for the full
+library reference. For shell scripts, install
+[`identicons-cli`](https://crates.io/crates/identicons-cli) with
+`cargo install identicons-cli --locked`. The executable is `identicon`.
 
 ## Write a PNG
 
-Both packages require Rust 1.85 or later. To use this checkout from a
-neighbouring Cargo project, add the following dependency to its `Cargo.toml`.
-Adjust the path to the directory containing the library's `Cargo.toml`.
+Add [`identicons`](https://crates.io/crates/identicons) to your project
+with the `png` feature enabled. The library requires Rust 1.85 or later.
+
+```sh
+cargo add identicons@0.2 --features png
+```
+
+Alternatively, add the dependency to `Cargo.toml` directly.
 
 ```toml
 [dependencies]
-identicons = { path = "../identicons", features = ["png"] }
+identicons = { version = "0.2", features = ["png"] }
 ```
 
 This program writes a 420 × 420 PNG. The default profile uses a 15 × 15
@@ -128,16 +136,19 @@ If you store digests in more than one format, save `IdentityDigest::FORMAT`
 alongside the 64 bytes or their hex representation.
 
 The [V1 specification](docs/formats.md) and [test vectors](tests/conformance-v1.json)
-describe how to reproduce the output in another language. For local API
-documentation, run this command from the repository root.
-
-```sh
-cargo doc --locked -p identicons --all-features --no-deps
-```
+describe how to reproduce the output in another language.
 
 See the [changelog](CHANGELOG.md) for migration notes and the
 [maintainer guide](docs/hardening.md) for tests and benchmarks.
 
 ## License
 
-[MIT](LICENSE)
+You may use this software under either the [MIT License](LICENSE-MIT)
+or the [Apache License, Version 2.0](LICENSE-APACHE), at your option.
+
+## Contributions
+
+Unless you explicitly state otherwise, any contribution you intentionally
+submit for inclusion in this project, as defined in the Apache License,
+Version 2.0, is dual-licensed under the same terms, without additional
+terms or conditions.

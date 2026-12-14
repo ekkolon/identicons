@@ -1,6 +1,6 @@
 # Changelog
 
-## Unreleased
+## 0.2.0
 
 ### Migrating from 0.1.0
 
@@ -10,12 +10,18 @@
   Regenerate cached avatars if you want the new design. Keep the original
   images if you need to preserve their appearance.
 - **The library and CLI are separate packages.** Depend on `identicons` in
-  Rust. Install [`identicons-cli`](cli/README.md) for the `identicon` command.
+  Rust. Install [`identicons-cli`](https://crates.io/crates/identicons-cli)
+  for the `identicon` command.
 - **The library has no default features.** Enable `png` for PNG encoding,
   `svg` for SVG output or `alloc` for owned RGB buffers and ASCII strings.
 - **PNG compatibility is defined by pixels.** Compare decoded RGB values
   across encoder versions and compression settings. Earlier development
   fixtures that used a different domain prefix are obsolete.
+
+### Licensing
+
+The library and CLI are available under either the MIT License or the
+Apache License, Version 2.0, at your option.
 
 ### Library
 
