@@ -133,7 +133,9 @@ fn run(args: &Args, icon: &Identicon, renderer: &Renderer<'_>) -> Result<(), Str
         if path.as_os_str() == "-" {
             let stdout = io::stdout();
             if format.png().is_some() && stdout.is_terminal() {
-                return Err("refusing to write a PNG to a terminal; redirect or use -o <FILE>".into());
+                return Err(
+                    "refusing to write a PNG to a terminal; redirect or use -o <FILE>".into(),
+                );
             }
             return write_image(renderer, format, compression, BufWriter::new(stdout.lock()));
         }
