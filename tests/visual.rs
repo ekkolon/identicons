@@ -370,3 +370,17 @@ fn strided_and_rgba_rendering_preserve_pixels_and_padding() {
         assert_eq!(rejected, [0xa5; 132]);
     }
 }
+
+#[test]
+fn public_values_can_be_shared_across_threads() {
+    fn send_sync<T: Send + Sync>() {}
+    fn copy_eq_hash<T: Copy + Eq + core::hash::Hash>() {}
+
+    send_sync::<IdentityDigest>();
+    send_sync::<Identicon>();
+    send_sync::<VisualConfig<'static>>();
+    send_sync::<Renderer<'static>>();
+    copy_eq_hash::<IdentityDigest>();
+    copy_eq_hash::<Identicon>();
+    copy_eq_hash::<identicons::Pattern>();
+}
