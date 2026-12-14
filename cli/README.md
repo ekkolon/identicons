@@ -9,7 +9,7 @@ Install [`identicons-cli`](https://crates.io/crates/identicons-cli) from
 crates.io with Rust 1.85 or later. The executable is called `identicon`.
 
 ```sh
-cargo install identicons-cli --version '=0.2.0-alpha.2' --locked
+cargo install identicons-cli --version '=0.2.0' --locked
 ```
 
 To create your first avatar, run the following command.
