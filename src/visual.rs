@@ -193,14 +193,20 @@ impl VisualConfig<'_> {
     /// Return the independent pattern and colour capacity before blank remapping.
     #[must_use]
     pub const fn capacity(self) -> VisualCapacity {
-        let grid = self.profile.grid();
-        let pattern_bits = match self.symmetry {
-            Symmetry::Horizontal | Symmetry::Vertical => grid * grid.div_ceil(2),
-            Symmetry::None => grid * grid,
-        };
+        let (height, width) = self.encoded_dimensions();
         VisualCapacity {
-            pattern_bits,
+            pattern_bits: height * width,
             colors: self.palette.colors.len(),
+        }
+    }
+
+    const fn encoded_dimensions(self) -> (usize, usize) {
+        let grid = self.profile.grid();
+        let half = grid.div_ceil(2);
+        match self.symmetry {
+            Symmetry::Horizontal => (grid, half),
+            Symmetry::Vertical => (half, grid),
+            Symmetry::None => (grid, grid),
         }
     }
 }
@@ -389,28 +395,31 @@ impl Identicon {
     }
 }
 
-fn derive_pattern(identity: IdentityDigest, config: VisualConfig<'_>) -> Pattern {
-    let grid = config.profile.grid();
-    let half = grid.div_ceil(2);
-    let (height, width) = match config.symmetry {
-        Symmetry::Horizontal => (grid, half),
-        Symmetry::Vertical => (half, grid),
-        Symmetry::None => (grid, grid),
-    };
-    let mut bytes = [0; 96];
-    bytes[..64].copy_from_slice(&visual_block(identity, config, 2, 0));
-    if height * width > 512 {
-        bytes[64..].copy_from_slice(&visual_block(identity, config, 2, 1)[..32]);
-    }
+// Allow an eight-byte unaligned window starting at the last encoded row.
+// DenseV1 starts its last full row at bit 702 (byte 87), so 96 bytes suffice.
+const PATTERN_BYTES: usize = (MAX_GRID * MAX_GRID).div_ceil(64) * 8;
 
+fn derive_pattern(identity: IdentityDigest, config: VisualConfig<'_>) -> Pattern {
+    let mut bytes = [0; PATTERN_BYTES];
+    bytes[..64].copy_from_slice(&visual_block(identity, config, 2, 0));
+    if config.capacity().pattern_bits > 512 {
+        bytes[64..].copy_from_slice(&visual_block(identity, config, 2, 1)[..PATTERN_BYTES - 64]);
+    }
+    decode_pattern(&bytes, config)
+}
+
+fn decode_pattern(bytes: &[u8; PATTERN_BYTES], config: VisualConfig<'_>) -> Pattern {
+    let grid = config.profile.grid();
+    let (height, width) = config.encoded_dimensions();
     let mut rows = [0; MAX_GRID];
     let mask = (1_u32 << width) - 1;
     for row in 0..height {
         let start = row * width;
         let mut window = [0; 8];
         window.copy_from_slice(&bytes[start / 8..][..8]);
-        let packed = (u64::from_le_bytes(window) >> (start % 8)) & u64::from(mask);
-        let packed = u32::try_from(packed).unwrap_or_default();
+        // Each row occupies at most 27 bits after alignment.
+        let [a, b, c, d, ..] = (u64::from_le_bytes(window) >> (start % 8)).to_le_bytes();
+        let packed = u32::from_le_bytes([a, b, c, d]) & mask;
         rows[row] = match config.symmetry {
             Symmetry::Horizontal => packed | (packed.reverse_bits() >> (32 - grid)),
             Symmetry::Vertical => {
@@ -440,4 +449,64 @@ fn visual_block(
     hash.update([domain, config.profile as u8, config.symmetry as u8, block]);
     hash.update(identity.as_bytes());
     hash.finalize().into()
+}
+
+#[cfg(test)]
+mod tests {
+    use super::{PATTERN_BYTES, Symmetry, VisualConfig, VisualProfile, decode_pattern};
+
+    #[test]
+    fn every_pattern_bit_maps_to_exactly_its_independent_cell_and_reflection() {
+        for profile in [VisualProfile::AvatarV1, VisualProfile::DenseV1] {
+            let n = profile.grid();
+            for symmetry in [Symmetry::Horizontal, Symmetry::Vertical, Symmetry::None] {
+                let config = VisualConfig {
+                    profile,
+                    symmetry,
+                    ..VisualConfig::default()
+                };
+                let width = if symmetry == Symmetry::Horizontal {
+                    n.div_ceil(2)
+                } else {
+                    n
+                };
+                let count = if symmetry == Symmetry::None {
+                    n * n
+                } else {
+                    n * n.div_ceil(2)
+                };
+                assert_eq!(config.capacity().pattern_bits, count);
+                // Unused bits must neither draw cells nor suppress blank remapping.
+                for bit in 0..=PATTERN_BYTES * 8 {
+                    let mut raw = [0; PATTERN_BYTES];
+                    if bit < PATTERN_BYTES * 8 {
+                        raw[bit / 8] = 1 << (bit % 8);
+                    }
+                    let actual = decode_pattern(&raw, config);
+                    for (i, filled) in actual.cells().enumerate() {
+                        let (x, y) = (i % n, i / n);
+                        let expected = if bit >= count {
+                            x == n / 2 && y == n / 2
+                        } else {
+                            let col = if symmetry == Symmetry::Horizontal {
+                                x.min(n - 1 - x)
+                            } else {
+                                x
+                            };
+                            let row = if symmetry == Symmetry::Vertical {
+                                y.min(n - 1 - y)
+                            } else {
+                                y
+                            };
+                            row * width + col == bit
+                        };
+                        assert_eq!(
+                            filled, expected,
+                            "{profile:?} {symmetry:?} bit {bit} cell {i}"
+                        );
+                    }
+                }
+            }
+        }
+    }
 }

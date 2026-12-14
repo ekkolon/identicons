@@ -28,6 +28,32 @@ jobs:
       - run: cargo test --workspace --locked --all-features
       - run: cargo test --workspace --release --locked --all-features
 
+  portable:
+    runs-on: ubuntu-latest
+    strategy:
+      fail-fast: false
+      matrix:
+        target: [wasm32-wasip1, s390x-unknown-linux-gnu]
+    steps:
+      - uses: actions/checkout@9f698171ed81b15d1823a05fc7211befd50c8ae0
+        with: { persist-credentials: false }
+        env: { GIT_DEFAULT_HASH: sha256 }
+      - uses: dtolnay/rust-toolchain@d915a31d3cb64096b97269d1c7dd6373c82e7d31
+        with:
+          toolchain: stable
+          targets: ${{ matrix.target }}
+      - name: Install big-endian runner
+        if: matrix.target == 's390x-unknown-linux-gnu'
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y --no-install-recommends gcc-s390x-linux-gnu libc6-dev-s390x-cross qemu-user
+      - name: Execute V1 vectors and geometry tests
+        env:
+          CARGO_TARGET_WASM32_WASIP1_RUNNER: node scripts/run-wasi.mjs
+          CARGO_TARGET_S390X_UNKNOWN_LINUX_GNU_LINKER: s390x-linux-gnu-gcc
+          CARGO_TARGET_S390X_UNKNOWN_LINUX_GNU_RUNNER: qemu-s390x -L /usr/s390x-linux-gnu
+        run: cargo test -p identicons --locked --features svg --target "${{ matrix.target }}" --lib --test identity --test visual
+
   lint:
     runs-on: ubuntu-latest
     steps:
