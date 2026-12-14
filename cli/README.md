@@ -25,10 +25,19 @@ identicon --seed alice -o alice.png
 | Unsigned 64-bit ID | `identicon 42` | `42.png` |
 | UTF-8 text | `identicon --seed alice` | `identicon.png` |
 | Regular file | `identicon --seed-file photo.jpg` | `identicon.png` |
+| Standard input | `printf alice \| identicon --stdin-bytes 5` | `identicon.png` |
 
 `--seed-file` reads the file as a stream of bytes. For a photo, that
 includes the metadata. The command does not decode or resize the source
 image. Keep the file unchanged while the command reads it.
+
+Use `--stdin-bytes` for binary input from a pipe with a known byte length.
+The command checks the exact length and requires EOF. It does not spool
+unknown-length streams or accept interactive terminal input.
+
+```sh
+printf alice | identicon --stdin-bytes 5 -o alice.png
+```
 
 The command strips leading zeros from numeric IDs. With the same namespace,
 `identicon 0042` and `identicon --seed 42` produce the same avatar. Use

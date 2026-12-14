@@ -67,7 +67,7 @@ fn destination(args: &Args, format: Format) -> Option<Cow<'_, std::path::Path>> 
     let extension = format.extension();
     let name = match &args.source {
         Source::Id(id) => format!("{id}.{extension}"),
-        Source::Seed(_) | Source::File(_) => format!("identicon.{extension}"),
+        Source::Seed(_) | Source::File(_) | Source::Stdin(_) => format!("identicon.{extension}"),
     };
     Some(Cow::Owned(PathBuf::from(name)))
 }
