@@ -1,0 +1,140 @@
+"""Prepare a joint release without changing the dependency resolution."""
+
+import argparse
+import re
+from collections import defaultdict
+
+from release_common import ROOT, check_version, git, require_clean, version_key
+
+FILES = (
+    "Cargo.toml", "cli/Cargo.toml", "fuzz/Cargo.toml", "Cargo.lock",
+    "fuzz/Cargo.lock", "README.md", "cli/README.md", "CHANGELOG.md",
+)
+GROUPS = (
+    ("feat", "Features"), ("fix", "Fixes"), ("perf", "Performance"),
+    ("docs", "Documentation"), ("refactor", "Refactoring"),
+    ("test", "Verification"), ("build", "Build and dependencies"),
+    ("ci", "Release and CI"), ("chore", "Maintenance"),
+    ("other", "Other changes"),
+)
+CONVENTIONAL = re.compile(r"^([a-z]+)(?:\([^)]*\))?(!)?: (.+)$")
+
+
+def replace_once(text, old, new):
+    if text.count(old) != 1:
+        raise ValueError(f"expected exactly one occurrence of {old!r}")
+    return text.replace(old, new, 1)
+
+
+def escape_markdown(text):
+    return re.sub(r"([\\\x60*_\[\]<>])", r"\\\1", text)
+
+
+def changelog(subjects):
+    groups = defaultdict(list)
+    for subject in subjects:
+        if subject.startswith("chore(release):"):
+            continue
+        match = CONVENTIONAL.fullmatch(subject)
+        kind, breaking, description = (
+            match.groups() if match else ("other", "", subject)
+        )
+        if kind not in dict(GROUPS):
+            kind = "other"
+        item = ("**Breaking:** " if breaking else "") + escape_markdown(description)
+        if item not in groups[kind]:
+            groups[kind].append(item)
+    return "\n\n".join(
+        "### " + title + "\n\n" + "\n".join("- " + item for item in groups[kind])
+        for kind, title in GROUPS if groups[kind]
+    ) or "No implementation changes since the previous release."
+
+
+def prepare(root, version, ci=False):
+    old = check_version(root)
+    version_key(version)
+    require_clean(root)
+    if not ci:
+        if version_key(version) <= version_key(old):
+            raise ValueError("new release version must be greater than the current version")
+        tags = git("tag", "--list", "v*", root=root).splitlines()
+        for tag in tags:
+            try:
+                key = version_key(tag[1:])
+            except ValueError:
+                continue
+            if key >= version_key(version):
+                raise ValueError(f"version is not newer than existing tag {tag}")
+        previous = [
+            tag for tag in tags
+            if tag[1:] == old
+            and git("merge-base", git("rev-parse", tag + "^{commit}", root=root),
+                    "HEAD", root=root) == git("rev-parse", tag + "^{commit}", root=root)
+        ]
+        if len(previous) != 1:
+            raise ValueError("current version must have an ancestor release tag")
+        subjects = git("log", "--first-parent", "--format=%s",
+                       previous[0] + "..HEAD", root=root).splitlines()
+        notes = changelog(subjects)
+    else:
+        notes = "Temporary package qualification version. Never publish."
+    contents = {p: (root / p).read_text(encoding="utf-8") for p in FILES}
+    for path in ("Cargo.toml", "cli/Cargo.toml"):
+        contents[path] = replace_once(
+            contents[path], f'\nversion = "{old}"', f'\nversion = "{version}"'
+        )
+    for path in ("cli/Cargo.toml", "fuzz/Cargo.toml"):
+        contents[path] = replace_once(
+            contents[path], f'identicons = {{ version = "={old}"',
+            f'identicons = {{ version = "={version}"'
+        )
+    for path, names in (
+        ("Cargo.lock", ("identicons", "identicons-cli")),
+        ("fuzz/Cargo.lock", ("identicons",)),
+    ):
+        for name in names:
+            contents[path] = replace_once(
+                contents[path], f'[[package]]\nname = "{name}"\nversion = "{old}"',
+                f'[[package]]\nname = "{name}"\nversion = "{version}"'
+            )
+    for path in ("README.md", "cli/README.md"):
+        contents[path] = replace_once(
+            contents[path], f"cargo install identicons-cli --version '={old}' --locked",
+            f"cargo install identicons-cli --version '={version}' --locked"
+        )
+    contents["README.md"] = replace_once(
+        contents["README.md"], f"cargo add identicons@={old} --features png",
+        f"cargo add identicons@={version} --features png"
+    )
+    sentence = " This prerelease must be selected explicitly."
+    contents["README.md"] = contents["README.md"].replace(sentence, "")
+    if "-" in version:
+        contents["README.md"] = replace_once(
+            contents["README.md"], "Requires Rust 1.85 or later.",
+            "Requires Rust 1.85 or later." + sentence
+        )
+    contents["CHANGELOG.md"] = replace_once(
+        contents["CHANGELOG.md"], "# Changelog\n\n",
+        f"# Changelog\n\n## {version}\n\n{notes}\n\n"
+    )
+    for path, content in contents.items():
+        (root / path).write_text(content, encoding="utf-8")
+    check_version(root, "v" + version)
+
+
+def main():
+    parser = argparse.ArgumentParser(description=__doc__)
+    parser.add_argument("version")
+    parser.add_argument("--ci", action="store_true", help="Temporary package test only")
+    args = parser.parse_args()
+    try:
+        if args.ci and not re.fullmatch(r"0\.0\.0-alpha\.[1-9][0-9]*", args.version):
+            raise ValueError("CI package version must be 0.0.0-alpha.<run-id>")
+        prepare(ROOT, args.version, args.ci)
+    except ValueError as exc:
+        parser.error(str(exc))
+    print(args.version)
+
+
+if __name__ == "__main__":
+    main()

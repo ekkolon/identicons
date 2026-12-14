@@ -1,0 +1,57 @@
+name: prepare release
+on:
+  workflow_dispatch:
+    inputs:
+      version:
+        description: Exact next stable or prerelease version
+        type: string
+        required: true
+
+permissions:
+  contents: read
+
+concurrency:
+  group: release-preparation
+  cancel-in-progress: false
+
+jobs:
+  prepare:
+    if: github.ref == 'refs/heads/main'
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    permissions:
+      contents: write
+      pull-requests: write
+    steps:
+      - uses: actions/checkout@df4cb1c069e1874edd31b4311f1884172cec0e10
+        with:
+          fetch-depth: 0
+        env: { GIT_DEFAULT_HASH: sha256 }
+      - uses: dtolnay/rust-toolchain@d915a31d3cb64096b97269d1c7dd6373c82e7d31
+        with: { toolchain: stable }
+      - name: Prepare and validate release changes
+        env:
+          VERSION: ${{ inputs.version }}
+        run: |
+          set -euo pipefail
+          python3 scripts/prepare-release.py "$VERSION"
+          cargo metadata --locked --format-version 1 > /dev/null
+          cargo metadata --locked --manifest-path fuzz/Cargo.toml --format-version 1 > /dev/null
+          python3 scripts/check-release-version.py --tag "v$VERSION"
+          git diff --check
+      - name: Open release pull request
+        env:
+          VERSION: ${{ inputs.version }}
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          set -euo pipefail
+          branch="release/$VERSION"
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git switch -c "$branch"
+          git add Cargo.toml cli/Cargo.toml fuzz/Cargo.toml Cargo.lock fuzz/Cargo.lock README.md cli/README.md CHANGELOG.md
+          git commit -m "chore(release): prepare $VERSION"
+          git push origin "HEAD:refs/heads/$branch"
+          gh pr create --base main --head "$branch" \
+            --title "chore(release): prepare $VERSION" \
+            --body "Review the generated changelog and synchronized package versions. Publication requires a separate signed tag and explicit authorization."

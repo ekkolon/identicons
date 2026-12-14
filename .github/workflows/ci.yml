@@ -103,13 +103,17 @@ jobs:
       - run: cargo clippy --workspace --all-targets --all-features --locked -- -D warnings
       - run: cargo doc --workspace --all-features --no-deps --locked
         env: { RUSTDOCFLAGS: "-D warnings" }
-      - name: Verify both packages and inspect their archives
+      - name: Verify both packages with an unpublished CI-only version
         run: |
-          cargo package --workspace --locked --all-features
+          git worktree add --detach "$RUNNER_TEMP/package-ci" HEAD
+          cd "$RUNNER_TEMP/package-ci"
+          python3 scripts/prepare-release.py "0.0.0-alpha.$GITHUB_RUN_ID" --ci
+          cargo package --workspace --locked --all-features --allow-dirty
           python3 scripts/check-packages.py
           python3 scripts/check-release-version.py
-          cargo publish --workspace --locked --dry-run --registry crates-io
+          cargo publish --workspace --locked --all-features --dry-run --allow-dirty --registry crates-io
       - name: Install the packaged CLI outside the workspace
+        working-directory: ${{ runner.temp }}/package-ci
         run: bash scripts/check-installed-cli.sh
       - name: Enforce CLI dependency isolation
         run: |
