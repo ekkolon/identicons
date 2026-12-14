@@ -43,7 +43,7 @@ def check_package(source, required):
             dependency = packaged["dependencies"]["identicons"]
             if "path" in dependency:
                 raise SystemExit("CLI archive contains a workspace path dependency")
-            if dependency["version"] != manifest(ROOT / "Cargo.toml")["package"]["version"]:
+            if dependency["version"] != "=" + manifest(ROOT / "Cargo.toml")["package"]["version"]:
                 raise SystemExit("CLI archive does not require the intended library version")
         print(f"{path.name}: sha256 {hashlib.sha256(path.read_bytes()).hexdigest()}")
     return version

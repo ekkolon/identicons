@@ -1,5 +1,6 @@
 name: ci
 on:
+  workflow_call:
   push:
   pull_request:
 
@@ -106,6 +107,8 @@ jobs:
         run: |
           cargo package --workspace --locked --all-features
           python3 scripts/check-packages.py
+          python3 scripts/check-release-version.py
+          cargo publish --workspace --locked --dry-run --registry crates-io
       - name: Install the packaged CLI outside the workspace
         run: bash scripts/check-installed-cli.sh
       - name: Enforce CLI dependency isolation

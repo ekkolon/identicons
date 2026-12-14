@@ -310,7 +310,8 @@ cargo package --workspace --locked --all-features
 python3 scripts/check-packages.py
 bash scripts/check-consumer.sh
 bash scripts/check-installed-cli.sh
-cargo publish --workspace --locked --dry-run
+python3 scripts/check-release-version.py
+cargo publish --workspace --locked --dry-run --registry crates-io
 ```
 
 Cargo uses a temporary registry to check both package archives together.
@@ -341,3 +342,27 @@ bash scripts/check-registry.sh
 This installs the exact CLI version with its lockfile on Rust 1.85 and stable,
 builds fresh registry consumers, and checks the published digest and CLI
 behavior. It does not publish or modify either crate.
+
+### Prerelease publication
+
+The first publication of a new crate requires a crates.io API token.
+Publish only the intended prerelease from a clean, qualified commit.
+The source archive becomes public regardless of repository visibility.
+
+For subsequent prereleases, configure Trusted Publishing for each crate
+using the repository `ekkolon/identicons`, workflow `publish.yml` and
+environment `release`. Restrict that environment to release tags and
+enable required reviewers when supported by the repository plan.
+
+The [publication workflow](https://github.com/ekkolon/identicons/blob/main/.github/workflows/publish.yml)
+is manual and defaults to qualification only. With publication enabled,
+it requires a numbered prerelease tag matching both manifests, an ancestor
+of `main`, and successful CI, extended and package qualification for the
+same commit. The publishing job alone requests OIDC access. Cargo publishes
+the workspace in dependency order; the registry qualification follows.
+Stable versions are intentionally rejected by the publication preflight.
+
+A failed upload may leave one crate published. Inspect the registry before
+retrying; never overwrite or yank a published version merely to retry CI.
+If only the CLI remains unpublished, publish that exact qualified package
+with the intended library already available, or prepare a new prerelease.
