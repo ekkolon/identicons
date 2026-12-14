@@ -17,9 +17,11 @@ representations without storing images or relying on external services.
 The seeds `alice` and `bob`, rendered using the default configuration.
 
 <!-- markdownlint-disable MD033 -->
+
 | `alice` | `bob` |
 | :---: | :---: |
 | <img src="docs/images/alice.png" alt="Identicon for alice" width="160"> | <img src="docs/images/bob.png" alt="Identicon for bob" width="160"> |
+
 <!-- markdownlint-enable MD033 -->
 
 ## Features

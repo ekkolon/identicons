@@ -27,7 +27,8 @@ tests on stable Rust on Linux, macOS and Windows. It also tests Rust
 features and tests all seven nonempty effective feature combinations.
 The downstream job also tests fresh consumers of the packaged library on
 Rust 1.85 and stable, without using the workspace lockfile.
-CI treats rustdoc warnings as errors. It checks repository-relative links,
+CI treats rustdoc warnings as errors and lints the Markdown documentation.
+It checks repository-relative links,
 heading anchors and image references, executes the packaged README's Rust
 quick start and checks the CLI's documented commands and JSON output.
 
