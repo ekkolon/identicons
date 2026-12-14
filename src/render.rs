@@ -620,7 +620,10 @@ impl<'a> Renderer<'a> {
     /// Returns an error on scanline or collected-buffer allocation failure,
     /// or encoding failure. Internal encoder allocations may still abort on OOM.
     #[cfg(feature = "png")]
-    pub fn to_png_with_options(&self, options: PngOptions) -> Result<alloc::vec::Vec<u8>, PngError> {
+    pub fn to_png_with_options(
+        &self,
+        options: PngOptions,
+    ) -> Result<alloc::vec::Vec<u8>, PngError> {
         let mut output = PngBuffer::default();
         self.write_png_with_options(&mut output, options)?;
         Ok(output.0)
@@ -754,7 +757,10 @@ impl Identicon {
     /// Returns an error on scanline or collected-buffer allocation failure,
     /// or encoding failure. Internal encoder allocations may still abort on OOM.
     #[cfg(feature = "png")]
-    pub fn to_png_with_options(&self, options: PngOptions) -> Result<alloc::vec::Vec<u8>, PngError> {
+    pub fn to_png_with_options(
+        &self,
+        options: PngOptions,
+    ) -> Result<alloc::vec::Vec<u8>, PngError> {
         Renderer::with_default_layout(self).to_png_with_options(options)
     }
 

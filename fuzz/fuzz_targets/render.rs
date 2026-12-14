@@ -65,14 +65,12 @@ fuzz_target!(|bytes: &[u8]| {
         let filled = x >= origin
             && y >= origin
             && icon.pattern().is_filled((y - origin) / pitch, (x - origin) / pitch);
-        assert_eq!(
-            pixel,
-            if filled {
-                icon.color()
-            } else {
-                icon.background()
-            }
-        );
+        let expected = if filled {
+            icon.color()
+        } else {
+            icon.background()
+        };
+        assert_eq!(pixel, &expected);
     }
 
     let stride = renderer.rgba_row_len() + usize::from(flags % 9);
