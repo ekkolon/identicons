@@ -125,6 +125,10 @@ cargo tree --locked -p identicons-cli -e normal
 - The library and CLI forbid unsafe Rust in their own code. Review
   transitive dependencies separately, including target-specific code.
 
+The library supports targets with at least 32-bit pointers. The downstream
+job also links and executes a WebAssembly consumer without `std` or a global
+allocator, exercising identity, RGB8, RGBA8, ASCII and SVG operations.
+
 CI cross-compiles the library with SVG on Thumb, bare-metal RISC-V,
 WebAssembly and AArch64 Linux using the minimum Rust version. Separate
 jobs execute the library, identity and visual tests on WASI under Node.js
@@ -262,7 +266,8 @@ Verify that each archive contains `LICENSE-MIT` and `LICENSE-APACHE` and
 that its manifest declares `MIT OR Apache-2.0`.
 
 The manual release qualification workflow runs these package checks without
-publishing. It requires Python 3.11 or later and Rust 1.85 and stable installed.
+publishing. It requires Python 3.11 or later, Node.js, Rust 1.85 and stable, and the
+`wasm32-unknown-unknown` target for Rust 1.85.
 For a joint release, both package versions and the changelog must agree.
 Record the successful CI and extended qualification runs for the exact release
 commit, and configure a protected publication environment and crates.io
