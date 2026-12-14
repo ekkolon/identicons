@@ -21,23 +21,25 @@ python3 scripts/generate-palette.py --check
 python3 scripts/generate-vectors.py --check
 ```
 
-The [CI workflow](../.github/workflows/ci.yml) runs debug and release
+The [CI workflow](https://github.com/ekkolon/identicons/blob/main/.github/workflows/ci.yml) runs debug and release
 tests on stable Rust on Linux, macOS and Windows. It also tests Rust
 1.85.0 on Linux. On that toolchain it tests the library without default
 features and tests all seven nonempty effective feature combinations.
 The downstream job also tests fresh consumers of the packaged library on
 Rust 1.85 and stable, without using the workspace lockfile.
-CI treats rustdoc warnings as errors.
+CI treats rustdoc warnings as errors. It checks repository-relative links,
+heading anchors and image references, executes the packaged README's Rust
+quick start and checks the CLI's documented commands and JSON output.
 
 | Change | Additional checks |
 | --- | --- |
 | Identity framing, decimal conversion or grid arithmetic | Run the [Lean checks and CLI comparison](https://github.com/ekkolon/identicons/blob/main/verification/README.md). |
 | Palette or pattern generation | Run the [distribution and colour checks](#distribution-and-colour). Inspect both themes at native size. |
 | Layout, RGB, PNG or SVG | Compare decoded pixels with the reference vectors. Run the [rendering benchmarks](#benchmarks). |
-| CLI input or file handling | Check stream lengths, input aliases, output failures and the [documented examples](../cli/README.md). |
+| CLI input or file handling | Check stream lengths, input aliases, output failures and the [documented examples](https://github.com/ekkolon/identicons/blob/main/cli/README.md). |
 | Cargo features or dependencies | Review the [dependency graphs](#dependencies-and-portability) and test a fresh consumer at the minimum Rust version. |
 
-The [extended workflow](../.github/workflows/extended.yml) runs weekly,
+The [extended workflow](https://github.com/ekkolon/identicons/blob/main/.github/workflows/extended.yml) runs weekly,
 on changes to fuzz targets, and on manual dispatch. It runs the distribution test, two Miri tests
 for hashing errors and raster bounds, and the `identity`, `render` and
 `cli` fuzz targets for 90 seconds each. Rendering fuzzing checks an independent
@@ -86,11 +88,11 @@ so inspect the actual colours and their order.
 
 ### CLI file handling
 
-[File input](../cli/src/seed.rs) uses the open file's length and an
+[File input](https://github.com/ekkolon/identicons/blob/main/cli/src/seed.rs) uses the open file's length and an
 8 KiB buffer. A length mismatch fails hashing. The check cannot detect
 every same-length edit to a file during a read.
 
-[Named output](../cli/src/output.rs) normally goes to a temporary file
+[Named output](https://github.com/ekkolon/identicons/blob/main/cli/src/output.rs) normally goes to a temporary file
 beside its destination. Existing files require explicit `--force`
 for staged replacement. Check that an encoding failure leaves an existing
 file intact and that a concurrently created file at a previously absent
@@ -135,7 +137,7 @@ jobs execute the library, identity and visual tests on WASI under Node.js
 and big-endian s390x Linux under QEMU. Those jobs omit PNG and the CLI.
 
 Use cargo-deny to check advisories, yanked versions, licences and sources
-against [deny.toml](../deny.toml). Duplicate versions produce warnings.
+against [deny.toml](https://github.com/ekkolon/identicons/blob/main/deny.toml). Duplicate versions produce warnings.
 Review them when updating either lockfile.
 
 ```sh

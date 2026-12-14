@@ -444,7 +444,11 @@ impl<'a> Renderer<'a> {
     /// # Errors
     ///
     /// Returns an error without writing if the stride or buffer is invalid.
-    pub fn render_indexed_strided(&self, stride: usize, output: &mut [u8]) -> Result<(), RenderError> {
+    pub fn render_indexed_strided(
+        &self,
+        stride: usize,
+        output: &mut [u8],
+    ) -> Result<(), RenderError> {
         self.paint_strided(stride, self.indexed_row_len(), output, Self::paint_indices)
     }
 

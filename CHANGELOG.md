@@ -68,7 +68,7 @@ Apache License, Version 2.0, at your option.
 - Added [V1 test vectors](tests/conformance-v1.json) for both profiles and
   all three symmetry settings.
 - CI runs selected tests on WASI and big-endian Linux, checks the
-  [Lean model](verification/README.md) and compares it with CLI output.
+  [Lean model](https://github.com/ekkolon/identicons/blob/main/verification/README.md) and compares it with CLI output.
 - Dependency checks include the library, CLI and separate fuzz workspace.
 
 ## 0.1.0

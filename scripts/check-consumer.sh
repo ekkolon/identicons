@@ -57,6 +57,26 @@ fn downstream_usage() {
     assert!(renderer.svg().to_string().starts_with("<svg "));
 }
 EOF
+    mkdir -p "$consumer/examples"
+    # Compile and execute the exact Rust quick-start block from the packaged README.
+    python3 - "$package/README.md" "$consumer/examples/readme.rs" <<'PY'
+import re
+import sys
+from pathlib import Path
+
+readme = Path(sys.argv[1]).read_text(encoding="utf-8")
+example = re.search(r"^```rust\n(.*?)^```$", readme, re.MULTILINE | re.DOTALL)
+if example is None:
+    raise SystemExit("README Rust example missing")
+Path(sys.argv[2]).write_text(example.group(1), encoding="utf-8")
+PY
+    # The quick start deliberately requires PNG; do not build it with other features.
+    cat >> "$consumer/Cargo.toml" <<'EOF'
+
+[[example]]
+name = "readme"
+required-features = ["png"]
+EOF
     (
         cd "$consumer"
         # Deliberately do not copy the repository lockfile. Resolve dependencies
@@ -65,6 +85,8 @@ EOF
         for features in alloc std png svg alloc,svg std,svg png,svg; do
             cargo "+$toolchain" test --locked --no-default-features --features "$features"
         done
+        cargo "+$toolchain" run --locked --features png --example readme
+        test -s alice.png
     )
 done
 
