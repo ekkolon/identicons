@@ -155,6 +155,8 @@ Check the default library first, then enable `png` and `svg` together.
 ```sh
 cargo test -p identicons --release --locked --test distribution -- --ignored --nocapture
 python3 scripts/review-palette.py
+cargo build --release --locked -p identicons-cli
+python3 scripts/review-visual.py target/release/identicon
 cargo run -p identicons --release --locked --features png --example contact_sheet
 ```
 
@@ -175,6 +177,14 @@ The means count each independent cell once. The last row counts all
 displayed cells, including reflections. For the first 4,096 seeds the
 test compares each grid with up to 64 preceding grids. The minimum
 only covers those pairs and does not measure human recognition.
+
+The visual review samples 256 fixed numeric identities per profile from the
+CLI. It measures all-pairs binary-shape distances at 16–128 pixels for native
+layouts and nearest-centre scaling from 420 pixels, with square and circular
+clipping. The report includes duplicate shape pairs, empty shapes and nearest
+neighbour distance quantiles. It does not model colour, antialiasing, device
+rendering or human recognition. Native dense layouts below 27 pixels are
+excluded because they cannot preserve every cell.
 Use the [collision model](formats.md#collision-model) for exact-match
 probabilities under its stated assumptions.
 
