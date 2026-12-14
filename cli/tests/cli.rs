@@ -524,10 +524,14 @@ fn stdin_requires_exact_byte_length_and_preserves_binary_seeds() {
         .output()
         .unwrap();
     assert!(result.status.success());
-    assert!(String::from_utf8(result.stdout).unwrap().starts_with(&format!(
-        "sha3-512 {}\n",
-        identicons::IdentityDigest::from_seed(b"")
-    )));
+    assert!(
+        String::from_utf8(result.stdout)
+            .unwrap()
+            .starts_with(&format!(
+                "sha3-512 {}\n",
+                identicons::IdentityDigest::from_seed(b"")
+            ))
+    );
 
     for args in [
         &["--stdin-bytes", "2", "42"][..],

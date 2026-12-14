@@ -20,8 +20,7 @@ pub(super) fn identity(source: &Source, namespace: &[u8]) -> Result<IdentityDige
             if stdin.is_terminal() {
                 return Err("refusing to read seed bytes from an interactive terminal".into());
             }
-            stream_identity(stdin.lock(), namespace, *length)
-                .map_err(|err| format!("stdin: {err}"))
+            stream_identity(stdin.lock(), namespace, *length).map_err(|err| format!("stdin: {err}"))
         }
     }
 }
