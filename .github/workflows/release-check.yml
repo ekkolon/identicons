@@ -9,16 +9,31 @@ permissions:
 jobs:
   packages:
     runs-on: ubuntu-latest
+    timeout-minutes: 20
     steps:
       - uses: actions/checkout@df4cb1c069e1874edd31b4311f1884172cec0e10
         with: { persist-credentials: false }
         env: { GIT_DEFAULT_HASH: sha256 }
       - uses: dtolnay/rust-toolchain@d915a31d3cb64096b97269d1c7dd6373c82e7d31
-        with: { toolchain: stable }
+        with: { toolchain: "1.100.1" }
+      - run: rustup toolchain install stable --profile minimal
       - run: rustup toolchain install 1.85.0 --profile minimal
       - run: rustup target add --toolchain 1.85.0 wasm32-unknown-unknown
-      - run: cargo package --workspace --locked --all-features
+      - run: cargo +1.100.1 package --workspace --locked --all-features --registry crates-io
       - run: python3 scripts/check-packages.py
       - run: bash scripts/check-consumer.sh
       - run: bash scripts/check-installed-cli.sh
-      - run: cargo publish --workspace --locked --dry-run
+      - name: Record qualified package bytes
+        run: python3 scripts/release_artifacts.py qualify "$RUNNER_TEMP/release-candidate"
+      - name: Verify the publication dry run preserves qualified bytes
+        run: |
+          cargo +1.100.1 publish --workspace --locked --all-features --dry-run --no-verify --registry crates-io
+          cd target/package
+          sha256sum --check "$RUNNER_TEMP/release-candidate/SHA256SUMS"
+      - name: Retain qualified source archives and receipt
+        uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4.6.2
+        with:
+          name: release-candidate
+          path: ${{ runner.temp }}/release-candidate/
+          if-no-files-found: error
+          retention-days: 90

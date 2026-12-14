@@ -8,3 +8,6 @@ fuzz/corpus/
 fuzz/coverage/
 
 verification/.lake/
+
+# Python maintainer tools
+__pycache__/

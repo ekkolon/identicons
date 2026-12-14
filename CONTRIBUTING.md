@@ -21,6 +21,10 @@ Public API changes must account for SemVer, feature combinations and the
 minimum supported Rust version. The V1 format is versioned independently
 of the Cargo package.
 
+Release preparation and publication are maintainer tasks. Follow the
+[release guide](https://github.com/ekkolon/identicons/blob/main/docs/releases.md)
+for version changes, signed tags and release qualification.
+
 ## Security
 
 Report vulnerabilities privately as described in the
