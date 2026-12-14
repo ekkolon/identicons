@@ -1,6 +1,6 @@
 # Checking the V1 model
 
-[Spec.lean](Spec.lean) contains 20 theorems about a handwritten model of
+[Spec.lean](Spec.lean) contains 24 theorems about a handwritten model of
 the [V1 format](../docs/formats.md). A separate test compares the model
 with output from the Rust CLI. Run both checks when changing the format.
 
@@ -48,7 +48,8 @@ The Python driver also checks Elan's bin directory directly. Run it from
 | Numeric IDs | Decimal conversion round-trips, produces ASCII digits and uses at most 20 digits for a `u64`. Distinct numbers have distinct encodings. |
 | Grid | Horizontal and vertical reflections agree across their centre lines. A row-major index recovers its row and column when the column is within the row. |
 | Index bounds | Reduction modulo any positive palette size selects a valid entry. An eight-byte read fits in the 96-byte pattern buffer for row indices below 27 and row widths up to 27 bits. |
-| Raster bounds | If the grid fits, a pixel within a cell lies within the image. Valid pixel coordinates and channel numbers give an offset within the RGB8 buffer. |
+| Raster bounds | If the grid fits, a pixel within a cell lies within the image. Valid RGB8 offsets and packed byte indices stay in bounds. A full RGBA8 buffer at the maximum edge fits a signed 32-bit length. |
+| Strided buffers | Active row bytes fit within the checked minimum buffer length. Adjacent active rows do not overlap when the stride is at least the row length. |
 
 The framing model represents byte sequences as lists of natural numbers
 and omits the common fixed prefix. The reflection theorem takes the bits

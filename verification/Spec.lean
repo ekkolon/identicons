@@ -53,6 +53,27 @@ theorem rgbBound (edge x y c : Nat) (hx : x < edge) (hy : y < edge) (hc : c < 3)
   unfold pixel
   omega
 
+-- Bounds for the checked strided-renderer preflight and active row slices.
+theorem stridedBound (edge stride rowLen row offset : Nat)
+    (hr : row < edge) (ho : offset < rowLen) :
+    row*stride + offset < (edge-1)*stride + rowLen := by
+  have h := Nat.mul_le_mul_right stride (show row ≤ edge-1 by omega)
+  omega
+
+theorem stridedDisjoint (stride rowLen row : Nat) (h : rowLen ≤ stride) :
+    row*stride + rowLen ≤ (row+1)*stride := by
+  rw [Nat.succ_mul]
+  omega
+
+-- Packed pixels use ceil(edge/8) bytes per scanline.
+theorem indexedByteBound (edge x : Nat) (hx : x < edge) :
+    x/8 < (edge+7)/8 := by omega
+
+theorem rgbaBufferFits (edge : Nat) (h : edge ≤ 8192) :
+    edge*edge*4 < 2^31 := by
+  have hh : edge*edge ≤ 8192*8192 := Nat.mul_le_mul h h
+  exact Nat.lt_of_le_of_lt (Nat.mul_le_mul_right 4 hh) (by decide)
+
 theorem decimalLimit (id : Fin (2^64)) : id.val < 10^20 := by
   exact Nat.lt_trans id.isLt (by decide)
 
@@ -63,6 +84,10 @@ theorem decimalLimit (id : Fin (2^64)) : id.val < 10^20 := by
 #print axioms paletteIndex
 #print axioms axis
 #print axioms rgbBound
+#print axioms stridedBound
+#print axioms stridedDisjoint
+#print axioms indexedByteBound
+#print axioms rgbaBufferFits
 #print axioms decimalLimit
 end Spec
 

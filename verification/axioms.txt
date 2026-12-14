@@ -5,6 +5,10 @@
 'Spec.paletteIndex' depends on axioms: [propext]
 'Spec.axis' depends on axioms: [propext, Quot.sound]
 'Spec.rgbBound' depends on axioms: [propext, Quot.sound]
+'Spec.stridedBound' depends on axioms: [propext, Quot.sound]
+'Spec.stridedDisjoint' depends on axioms: [propext, Quot.sound]
+'Spec.indexedByteBound' depends on axioms: [propext, Quot.sound]
+'Spec.rgbaBufferFits' depends on axioms: [propext]
 'Spec.decimalLimit' does not depend on any axioms
 'Spec.roundTrip' depends on axioms: [propext, Quot.sound]
 'Spec.injective' depends on axioms: [propext, Quot.sound]
