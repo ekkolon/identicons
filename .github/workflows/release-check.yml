@@ -27,7 +27,7 @@ jobs:
         run: python3 scripts/release_artifacts.py qualify "$RUNNER_TEMP/release-candidate"
       - name: Verify the publication dry run preserves qualified bytes
         run: |
-          cargo +1.100.1 publish --workspace --locked --all-features --dry-run --registry crates-io
+          cargo +1.100.1 publish --workspace --locked --all-features --dry-run --no-verify --registry crates-io
           cd target/package
           sha256sum --check "$RUNNER_TEMP/release-candidate/SHA256SUMS"
       - name: Retain qualified source archives and receipt

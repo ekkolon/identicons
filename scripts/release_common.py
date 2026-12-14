@@ -18,6 +18,8 @@ def version_key(version):
     if not match:
         raise ValueError(f"unsupported release version: {version!r}")
     major, minor, patch, stage, number = match.groups()
+    if any(int(n) > 2**64 - 1 for n in (major, minor, patch, number or "0")):
+        raise ValueError("release version component exceeds supported range")
     return (
         int(major), int(minor), int(patch),
         {"alpha": 0, "beta": 1, "rc": 2, None: 3}[stage],

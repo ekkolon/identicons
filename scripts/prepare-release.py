@@ -79,6 +79,8 @@ def prepare(root, version, ci=False):
     version_key(version)
     require_clean(root)
     if not ci:
+        if version.startswith("0.0.0-alpha."):
+            raise ValueError("CI-only versions are reserved")
         if version_key(version) <= version_key(old):
             raise ValueError("new release version must be greater than the current version")
         tags = git("tag", "--list", "v*", root=root).splitlines()
@@ -89,16 +91,23 @@ def prepare(root, version, ci=False):
                 continue
             if key >= version_key(version):
                 raise ValueError(f"version is not newer than existing tag {tag}")
-        previous = [
-            tag for tag in tags
-            if tag[1:] == old
-            and git("merge-base", git("rev-parse", tag + "^{commit}", root=root),
-                    "HEAD", root=root) == git("rev-parse", tag + "^{commit}", root=root)
-        ]
-        if len(previous) != 1:
-            raise ValueError("current version must have an ancestor release tag")
+        previous = []
+        for tag in tags:
+            try:
+                key = version_key(tag[1:])
+            except ValueError:
+                continue
+            if key > version_key(old):
+                continue
+            commit = git("rev-parse", tag + "^{commit}", root=root)
+            if git("merge-base", commit, "HEAD", root=root) == commit:
+                previous.append((key, tag))
+        if not previous:
+            raise ValueError("no prior ancestor release tag")
+        # A merged but abandoned release preparation need not be tagged.
+        latest = max(previous)[1]
         history = git("log", "--first-parent", "-z", "--format=%s%x00%b",
-                      previous[0] + "..HEAD", root=root)
+                      latest + "..HEAD", root=root)
         fields = history.rstrip("\0").split("\0") if history else []
         if len(fields) % 2:
             # Empty last commit body is represented by an empty field.
@@ -108,6 +117,8 @@ def prepare(root, version, ci=False):
     else:
         notes = "Temporary package qualification version. Never publish."
     contents = {p: (root / p).read_text(encoding="utf-8") for p in FILES}
+    if re.search(rf"^## {re.escape(version)}$", contents["CHANGELOG.md"], re.MULTILINE):
+        raise ValueError("changelog already contains the intended version")
     for path in ("Cargo.toml", "cli/Cargo.toml"):
         contents[path] = replace_once(
             contents[path], f'\nversion = "{old}"', f'\nversion = "{version}"'

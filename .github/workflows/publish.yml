@@ -109,7 +109,11 @@ jobs:
           path: ${{ runner.temp }}/release-candidate
           github-token: ${{ github.token }}
           run-id: ${{ needs.preflight.outputs.evidence_run }}
-      - name: Verify qualified archive identity and inspect registry
+      - uses: dtolnay/rust-toolchain@d915a31d3cb64096b97269d1c7dd6373c82e7d31
+        with: { toolchain: "1.100.1" }
+      - name: Verify missing packages without publication permissions
+        run: python3 scripts/release_artifacts.py prepackage "$RUNNER_TEMP/release-candidate"
+      - name: Inspect registry
         id: plan
         run: python3 scripts/release_artifacts.py plan "$RUNNER_TEMP/release-candidate" >> "$GITHUB_OUTPUT"
 
@@ -149,7 +153,7 @@ jobs:
       - name: Repackage only missing crates and verify qualified bytes
         id: recheck
         run: |
-          python3 scripts/release_artifacts.py prepackage "$RUNNER_TEMP/release-candidate"
+          python3 scripts/release_artifacts.py prepackage "$RUNNER_TEMP/release-candidate" --no-verify
           python3 scripts/release_artifacts.py plan "$RUNNER_TEMP/release-candidate" >> "$GITHUB_OUTPUT"
       - name: Authenticate to crates.io
         if: steps.recheck.outputs.upload_required == 'true'
@@ -183,6 +187,7 @@ jobs:
     permissions:
       contents: write
       actions: read
+      attestations: read
     env:
       EVIDENCE_RUN_ID: ${{ needs.preflight.outputs.evidence_run }}
       GH_TOKEN: ${{ github.token }}

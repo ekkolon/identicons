@@ -124,7 +124,7 @@ jobs:
           python3 scripts/check-packages.py
           python3 scripts/check-release-version.py
           python3 scripts/release_artifacts.py qualify "$RUNNER_TEMP/ci-package-evidence"
-          cargo +1.100.1 publish --workspace --locked --all-features --dry-run --allow-dirty --registry crates-io
+          cargo +1.100.1 publish --workspace --locked --all-features --dry-run --no-verify --allow-dirty --registry crates-io
           (cd target/package && sha256sum --check "$RUNNER_TEMP/ci-package-evidence/SHA256SUMS")
           EVIDENCE_RUN_ID="$GITHUB_RUN_ID" python3 -c 'import sys; sys.path.insert(0, "scripts"); from pathlib import Path; from release_artifacts import load_evidence; load_evidence(Path(sys.argv[1]))' "$RUNNER_TEMP/ci-package-evidence"
       - name: Install the packaged CLI outside the workspace

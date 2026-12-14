@@ -114,13 +114,17 @@ SHA-256 manifest and a receipt identifying the commit, version, run and
 toolchain. The Cargo dry run must preserve the exact archive bytes.
 
 The registry inspection job compares any existing version with both the
-registry index checksum and the downloaded archive. A new release
-repacks the qualified workspace and verifies its checksums before
+registry index checksum and the downloaded archive. It builds and verifies
+the missing packages without OIDC permissions. The publishing job then
+repackages and checks the exact bytes without running build scripts before
 requesting a temporary OIDC credential. Cargo uploads the library before
 the CLI. Both registry archives must then match the qualified checksums.
 
-Cargo performs its own packaging during upload. The workflow verifies the
-resulting registry bytes again; a mismatch is a release failure, not a
+Cargo performs its own packaging during upload. The upload uses
+`--no-verify` deliberately: full package verification has already passed
+without publishing credentials, and dependency build scripts must not
+execute with a registry token. The workflow verifies the resulting registry
+bytes again; a mismatch is a release failure, not a
 claim that an irreversible upload can be rolled back.
 
 Fresh registry consumers and CLI installations are tested on Rust 1.85
@@ -139,7 +143,8 @@ gh run rerun <run-id> --failed
 ```
 
 If a fresh dispatch is necessary, supply the original completed
-qualification run ID for the same signed tag:
+qualification run ID for the same signed tag. This also lets you reuse a
+successful qualification-only run without repeating its tests:
 
 ```sh
 gh workflow run publish.yml --ref "$tag" \

@@ -180,7 +180,7 @@ def publication_plan(receipt, get=fetch):
     return tuple(package for package, exists in zip(PACKAGES, states) if not exists)
 
 
-def cargo_args(operation, missing):
+def cargo_args(operation, missing, verify=True):
     if not missing:
         raise ValueError("nothing to package or publish")
     if missing == PACKAGES:
@@ -189,10 +189,15 @@ def cargo_args(operation, missing):
         selector = ["-p", missing[0]]
     else:
         raise ValueError("invalid publication plan")
-    return [
+    args = [
         "cargo", "+" + TOOLCHAIN, operation, *selector,
         "--locked", "--all-features", "--registry", "crates-io",
     ]
+    if operation == "publish" or not verify:
+        # Package verification already ran without publication permissions.
+        # Do not execute dependency build scripts with a registry token.
+        args.append("--no-verify")
+    return args
 
 
 def compare_local(receipt, packages, root=ROOT):
@@ -208,10 +213,10 @@ def check_toolchain(receipt):
         raise ValueError("release toolchain differs from qualification")
 
 
-def prepackage(receipt, missing, root=ROOT):
+def prepackage(receipt, missing, root=ROOT, verify=True):
     check_toolchain(receipt)
     if missing:
-        command(*cargo_args("package", missing), root=root)
+        command(*cargo_args("package", missing, verify=verify), root=root)
         compare_local(receipt, missing, root)
 
 
@@ -238,7 +243,11 @@ def main():
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("operation", choices=("qualify", "plan", "prepackage", "publish", "verify"))
     parser.add_argument("directory", type=Path)
+    parser.add_argument("--no-verify", action="store_true",
+                        help="Repackage without running builds after read-only qualification")
     args = parser.parse_args()
+    if args.no_verify and args.operation != "prepackage":
+        parser.error("--no-verify is only valid for prepackage")
     try:
         if args.operation == "qualify":
             qualify(args.directory)
@@ -248,7 +257,7 @@ def main():
             missing = publication_plan(receipt)
             print("upload_required=" + ("true" if missing else "false"))
         elif args.operation == "prepackage":
-            prepackage(receipt, publication_plan(receipt))
+            prepackage(receipt, publication_plan(receipt), verify=not args.no_verify)
         elif args.operation == "publish":
             publish(receipt)
         elif publication_plan(receipt):

@@ -82,6 +82,18 @@ class Repository(unittest.TestCase):
         self.assertIn("**Breaking:** change API", text)
         self.assertNotIn("old release preparation", text)
 
+    def test_prepare_after_abandoned_untagged_version(self):
+        version = self.next_version()
+        prepare.prepare(self.root, version)
+        self.git("add", ".")
+        self.git("commit", "-m", "chore(release): abandoned version")
+        self.commit("fix: recover release")
+        major, minor, patch_number, _, _ = version_key(version)
+        replacement = f"{major}.{minor}.{patch_number}-alpha.2"
+        prepare.prepare(self.root, replacement)
+        self.assertEqual(check_version(self.root), replacement)
+        self.assertIn("recover release", (self.root / "CHANGELOG.md").read_text())
+
     def test_reject_dirty_duplicate_and_downgrade(self):
         with self.assertRaises(ValueError):
             prepare.prepare(self.root, self.version)
@@ -272,6 +284,9 @@ class Registry(unittest.TestCase):
 
     def test_publish_selectors_fail_closed(self):
         self.assertIn("--workspace", artifacts.cargo_args("publish", artifacts.PACKAGES))
+        self.assertIn("--no-verify", artifacts.cargo_args("publish", artifacts.PACKAGES))
+        self.assertNotIn("--no-verify", artifacts.cargo_args("package", artifacts.PACKAGES))
+        self.assertIn("--no-verify", artifacts.cargo_args("package", artifacts.PACKAGES, False))
         self.assertIn("identicons-cli", artifacts.cargo_args("publish", ("identicons-cli",)))
         for missing in ((), ("identicons",), ("unexpected",)):
             with self.assertRaises(ValueError):

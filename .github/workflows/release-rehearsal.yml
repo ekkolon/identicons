@@ -9,6 +9,7 @@ on:
   push:
     paths:
       - '.github/workflows/release-rehearsal.yml'
+      - 'scripts/rehearse-release.py'
 
 permissions:
   contents: read

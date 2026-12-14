@@ -11,6 +11,37 @@ from release_artifacts import (
 from release_common import ROOT, check_version, version_key
 
 
+def rehearse_preparation(worktree):
+    """Prepare a regular release in a disposable tree and test its archives."""
+    current = check_version()
+    major, minor, patch, stage, _ = version_key(current)
+    version = f"{major}.{minor}.{patch if stage < 3 else patch + 1}"
+    command("git", "worktree", "add", "--detach", str(worktree), "HEAD")
+    try:
+        command("python3", "scripts/prepare-release.py", version, root=worktree)
+        check_version(worktree, "v" + version)
+        command("git", "diff", "--check", root=worktree)
+        for manifest in ("Cargo.toml", "fuzz/Cargo.toml"):
+            command("cargo", "+" + TOOLCHAIN, "metadata", "--locked",
+                    "--format-version", "1", "--manifest-path", manifest,
+                    root=worktree)
+        command("cargo", "+" + TOOLCHAIN, "package", "--workspace",
+                "--locked", "--all-features", "--allow-dirty", "--registry",
+                "crates-io", root=worktree)
+        command("python3", "scripts/check-packages.py", root=worktree)
+        before = {p: digest(package_path(p, version, worktree).read_bytes())
+                  for p in PACKAGES}
+        command("cargo", "+" + TOOLCHAIN, "publish", "--workspace",
+                "--locked", "--all-features", "--allow-dirty", "--dry-run",
+                "--no-verify", "--registry", "crates-io", root=worktree)
+        if any(digest(package_path(p, version, worktree).read_bytes()) != before[p]
+               for p in PACKAGES):
+            raise ValueError("regular release dry run changed qualified bytes")
+        print(f"Regular release {version} prepared and dry-run verified; no upload")
+    finally:
+        command("git", "worktree", "remove", "--force", str(worktree))
+
+
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("tag")
@@ -54,6 +85,7 @@ def main():
     finally:
         # Cargo's target directory is ignored in the detached worktree.
         command("git", "worktree", "remove", "--force", str(args.worktree))
+    rehearse_preparation(args.worktree.with_name(args.worktree.name + "-regular"))
 
 
 if __name__ == "__main__":
