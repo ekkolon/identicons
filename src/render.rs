@@ -394,6 +394,60 @@ impl<'a> Renderer<'a> {
         self.paint_strided(stride, self.rgba_row_len(), output, Self::paint_rgba_bits)
     }
 
+    /// Bytes required for one packed one-bit indexed scanline.
+    ///
+    /// Index zero denotes the background and one denotes the foreground.
+    /// The leftmost pixel occupies the most significant bit. Unused bits
+    /// at the end of the row are zero.
+    #[must_use]
+    pub const fn indexed_row_len(&self) -> usize {
+        (self.edge as usize).div_ceil(8)
+    }
+
+    /// Bytes required for a tightly packed one-bit indexed image.
+    #[must_use]
+    pub const fn indexed_len(&self) -> usize {
+        self.indexed_row_len() * self.edge as usize
+    }
+
+    /// Render a packed one-bit indexed row.
+    ///
+    /// # Errors
+    ///
+    /// Returns an error without writing if the row or buffer length is invalid.
+    pub fn render_indexed_row(&self, row: usize, output: &mut [u8]) -> Result<(), RenderError> {
+        if row >= self.edge as usize {
+            return Err(RenderError(RenderErrorKind::Row {
+                row,
+                edge: self.edge,
+            }));
+        }
+        check_buffer(output.len(), self.indexed_row_len())?;
+        self.paint_indices(self.row_bits(row), output);
+        Ok(())
+    }
+
+    /// Render a tightly packed one-bit indexed image.
+    ///
+    /// # Errors
+    ///
+    /// Returns an error without writing if the buffer length is incorrect.
+    pub fn render_indexed_into(&self, output: &mut [u8]) -> Result<(), RenderError> {
+        check_buffer(output.len(), self.indexed_len())?;
+        self.render_indexed_strided(self.indexed_row_len(), output)
+    }
+
+    /// Render a one-bit indexed image into a strided buffer.
+    ///
+    /// Padding between rows and trailing bytes remain unchanged.
+    ///
+    /// # Errors
+    ///
+    /// Returns an error without writing if the stride or buffer is invalid.
+    pub fn render_indexed_strided(&self, stride: usize, output: &mut [u8]) -> Result<(), RenderError> {
+        self.paint_strided(stride, self.indexed_row_len(), output, Self::paint_indices)
+    }
+
     fn paint_strided(
         &self,
         stride: usize,
@@ -420,13 +474,17 @@ impl<'a> Renderer<'a> {
             }));
         }
 
-        for row in 0..edge {
+        let mut row = 0;
+        for (bits, repeat) in self.bands() {
             let start = row * stride;
-            paint(
-                self,
-                self.row_bits(row),
-                &mut output[start..start + row_len],
-            );
+            let (prefix, rest) = output[start..minimum].split_at_mut(row_len);
+            paint(self, bits, prefix);
+            // Copy only active pixels. Never overwrite inter-row padding.
+            for next in 1..repeat {
+                let offset = next * stride - row_len;
+                rest[offset..offset + row_len].copy_from_slice(prefix);
+            }
+            row += repeat;
         }
         Ok(())
     }
@@ -680,7 +738,7 @@ impl<'a> Renderer<'a> {
                 encoder.set_color(png::ColorType::Indexed);
                 encoder.set_depth(png::BitDepth::One);
                 encoder.set_palette(palette.as_slice());
-                (self.edge as usize).div_ceil(8)
+                self.indexed_row_len()
             }
         };
         // A two-colour image has long runs and repeated rows.
@@ -706,7 +764,6 @@ impl<'a> Renderer<'a> {
         stream.finish().map_err(PngError::encode)?;
         writer.finish().map_err(PngError::encode)
     }
-    #[cfg(feature = "alloc")]
     fn bands(&self) -> impl Iterator<Item = (u32, usize)> + '_ {
         let cells = self.icon.pattern().rows();
         let bottom = self.edge as usize - self.origin - cells.len() * self.pitch;
@@ -716,7 +773,6 @@ impl<'a> Renderer<'a> {
             .filter(|&(_, repeat)| repeat != 0)
     }
 
-    #[cfg(feature = "png")]
     fn paint_indices(&self, bits: u32, output: &mut [u8]) {
         output.fill(0);
         for (column, run) in foreground_runs(bits) {

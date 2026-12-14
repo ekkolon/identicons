@@ -387,3 +387,59 @@ fn public_values_can_be_shared_across_threads() {
     copy_eq_hash::<Identicon>();
     copy_eq_hash::<identicons::Pattern>();
 }
+
+#[test]
+fn packed_indices_match_rgb_and_preserve_padding() {
+    for profile in [VisualProfile::AvatarV1, VisualProfile::DenseV1] {
+        let icon = VisualConfig::default()
+            .with_profile(profile)
+            .derive(b"test", b"indexed");
+        for edge in [27, 31, 32, 33, 64, 65, 420] {
+            let renderer =
+                Renderer::new(&icon, Layout::for_profile(edge, profile).unwrap()).unwrap();
+            let edge = edge as usize;
+            let stride = renderer.indexed_row_len() + 3;
+            let mut packed = vec![0xa5; renderer.indexed_len()];
+            renderer.render_indexed_into(&mut packed).unwrap();
+            let mut strided = vec![0xa5; stride * (edge - 1) + renderer.indexed_row_len()];
+            renderer
+                .render_indexed_strided(stride, &mut strided)
+                .unwrap();
+            let mut rgb = vec![0; renderer.rgb_len()];
+            renderer.render_rgb_into(&mut rgb).unwrap();
+            let mut scanline = vec![0; renderer.indexed_row_len()];
+
+            for (y, row) in packed.chunks_exact(renderer.indexed_row_len()).enumerate() {
+                renderer.render_indexed_row(y, &mut scanline).unwrap();
+                assert_eq!(scanline, row);
+                assert_eq!(&strided[y * stride..y * stride + row.len()], row);
+                if y + 1 < edge {
+                    assert_eq!(
+                        &strided[y * stride + row.len()..(y + 1) * stride],
+                        &[0xa5; 3]
+                    );
+                }
+                for x in 0..row.len() * 8 {
+                    let foreground = row[x / 8] & (0x80 >> (x % 8)) != 0;
+                    if x < edge {
+                        let offset = (y * edge + x) * 3;
+                        let expected = if foreground {
+                            icon.color()
+                        } else {
+                            icon.background()
+                        };
+                        assert_eq!(&rgb[offset..offset + 3], &expected);
+                    } else {
+                        assert!(!foreground);
+                    }
+                }
+            }
+
+            let mut invalid = [0xa5; 2];
+            assert!(renderer.render_indexed_into(&mut invalid).is_err());
+            assert!(renderer.render_indexed_row(edge, &mut invalid).is_err());
+            assert!(renderer.render_indexed_strided(0, &mut invalid).is_err());
+            assert_eq!(invalid, [0xa5; 2]);
+        }
+    }
+}

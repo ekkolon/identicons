@@ -27,7 +27,7 @@ The seeds `alice` and `bob`, rendered using the default configuration.
 - Allocation-free `no_std` core with no default features
 - SHA3-512 identity derivation with namespace separation
 - Configurable grid profiles, symmetry, color palettes, and dimensions
-- RGB8 and opaque RGBA8 rendering into caller-owned buffers
+- RGB8, opaque RGBA8, and packed one-bit indexed rendering
 - ASCII output and optional PNG and SVG encoding
 
 ## Getting started
