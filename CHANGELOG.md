@@ -48,6 +48,7 @@ Apache License, Version 2.0, at your option.
 
 ### Command line
 
+- Added `--stdin-bytes` for exact-length binary streams from standard input.
 - Added `--seed-file` for binary input and `--namespace` for separating
   identifiers. Numeric IDs use the same decimal conversion as the library.
 - Added profile, symmetry, colour, size, margin, format and compression

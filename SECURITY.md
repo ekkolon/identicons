@@ -54,7 +54,9 @@ The CLI can expose arguments through shell history and process listings.
 ## Limits for applications
 
 - Bound input length and concurrent work. Hashing time grows with the
-  number of input bytes, even when the input is streamed.
+  number of input bytes, even when the input is streamed. CLI standard
+  input requires a declared length and EOF; a stalled producer can still
+  block the process.
 - Choose an image size budget. At the maximum edge of 8,192 pixels, a
   full RGB8 buffer needs 192 MiB; opaque RGBA8 needs 256 MiB.
   One RGB8 row needs 24 KiB. Streaming

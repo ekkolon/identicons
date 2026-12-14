@@ -8,6 +8,7 @@ pub(super) enum Source {
     Id(u64),
     Seed(String),
     File(PathBuf),
+    Stdin(u64),
 }
 
 #[derive(Clone, Copy, Debug, Default, PartialEq, Eq, ValueEnum)]
@@ -93,7 +94,7 @@ struct Foreground(Vec<[u8; 3]>);
     name = "identicon",
     version,
     about = "Generate deterministic identicons offline",
-    group(ArgGroup::new("source").required(true).args(["user_id", "seed", "seed_file"]))
+    group(ArgGroup::new("source").required(true).args(["user_id", "seed", "seed_file", "stdin_bytes"]))
 )]
 struct Cli {
     /// Unsigned numeric identifier (canonical decimal representation).
@@ -107,6 +108,10 @@ struct Cli {
     /// Stream bytes from a regular file.
     #[arg(long, value_name = "PATH")]
     seed_file: Option<PathBuf>,
+
+    /// Read exactly this many seed bytes from stdin, then require EOF.
+    #[arg(long, value_name = "BYTES")]
+    stdin_bytes: Option<u64>,
 
     /// Output path; '-' writes to stdout (default: input ID or identicon).
     #[arg(short, long, value_name = "FILE")]
@@ -168,10 +173,11 @@ struct Cli {
 pub(super) fn parse(args: impl Iterator<Item = OsString>) -> Result<Args, clap::Error> {
     let cli = Cli::try_parse_from(core::iter::once(OsString::from("identicon")).chain(args))?;
     let conflict = |message: &str| Cli::command().error(ErrorKind::ArgumentConflict, message);
-    let source = match (cli.user_id, cli.seed, cli.seed_file) {
-        (Some(id), None, None) => Source::Id(id),
-        (None, Some(seed), None) => Source::Seed(seed),
-        (None, None, Some(path)) => Source::File(path),
+    let source = match (cli.user_id, cli.seed, cli.seed_file, cli.stdin_bytes) {
+        (Some(id), None, None, None) => Source::Id(id),
+        (None, Some(seed), None, None) => Source::Seed(seed),
+        (None, None, Some(path), None) => Source::File(path),
+        (None, None, None, Some(length)) => Source::Stdin(length),
         _ => return Err(conflict("provide exactly one input source")),
     };
     if cli.compression.is_some() && cli.format == Some(Format::Svg) {

@@ -480,3 +480,61 @@ fn existing_outputs_require_explicit_replacement() {
         Identicon::from_seed(b"alice").to_png().unwrap()
     );
 }
+
+#[test]
+fn stdin_requires_exact_byte_length_and_preserves_binary_seeds() {
+    use std::io::Write;
+
+    let seed = b"alice\0\xff";
+    let dir = tempfile::tempdir().unwrap();
+    let path = dir.path().join("avatar.png");
+    for length in [0, seed.len() - 1, seed.len(), seed.len() + 1] {
+        let mut child = bin()
+            .args([
+                "--stdin-bytes",
+                &length.to_string(),
+                "--namespace",
+                "app.users",
+            ])
+            .arg("-o")
+            .arg(&path)
+            .stdin(Stdio::piped())
+            .stdout(Stdio::piped())
+            .stderr(Stdio::piped())
+            .spawn()
+            .unwrap();
+        child.stdin.take().unwrap().write_all(seed).unwrap();
+        let result = child.wait_with_output().unwrap();
+        if length == seed.len() {
+            assert!(result.status.success());
+            let expected = Identicon::in_namespace(b"app.users", seed)
+                .to_png()
+                .unwrap();
+            assert_eq!(std::fs::read(&path).unwrap(), expected);
+            std::fs::remove_file(&path).unwrap();
+        } else {
+            assert_eq!(result.status.code(), Some(1));
+            assert!(!path.exists());
+        }
+    }
+
+    let result = bin()
+        .args(["--stdin-bytes", "0", "--info"])
+        .stdin(Stdio::null())
+        .output()
+        .unwrap();
+    assert!(result.status.success());
+    assert!(String::from_utf8(result.stdout).unwrap().starts_with(&format!(
+        "sha3-512 {}\n",
+        identicons::IdentityDigest::from_seed(b"")
+    )));
+
+    for args in [
+        &["--stdin-bytes", "2", "42"][..],
+        &["--stdin-bytes", "2", "--seed", "ab"],
+        &["--stdin-bytes", "2", "--seed-file", "seed"],
+        &["--stdin-bytes", "-1"],
+    ] {
+        assert_eq!(bin().args(args).output().unwrap().status.code(), Some(2));
+    }
+}
