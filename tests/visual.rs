@@ -24,11 +24,7 @@ fn independent_pixel_vectors() {
     for ((profile, symmetry, palette, edge, margin), expected) in
         fixtures.into_iter().zip(vectors.lines())
     {
-        let config = VisualConfig {
-            profile,
-            symmetry,
-            palette,
-        };
+        let config = VisualConfig::new(profile, symmetry, palette);
         let icon = Identicon::with_config(identity, config);
         let renderer = Renderer::new(&icon, Layout::new(edge, margin).unwrap()).unwrap();
         let mut raster = vec![0; renderer.rgb_len()];
@@ -48,11 +44,9 @@ fn layouts_preserve_cells_and_png_scanline_geometry() {
                 let identity = IdentityDigest::from_seed(&id.to_le_bytes());
                 let icon = Identicon::with_config(
                     identity,
-                    VisualConfig {
-                        profile,
-                        symmetry,
-                        ..VisualConfig::default()
-                    },
+                    VisualConfig::default()
+                        .with_profile(profile)
+                        .with_symmetry(symmetry),
                 );
                 let pattern = icon.pattern();
                 assert!(pattern.cells().any(|cell| cell));
@@ -141,10 +135,7 @@ fn palettes_and_identity_equality() {
     let default = Identicon::from_identity(identity);
     let alternative = Identicon::with_config(
         identity,
-        VisualConfig {
-            palette,
-            ..VisualConfig::default()
-        },
+        VisualConfig::default().with_palette(palette),
     );
     assert_eq!(default.identity(), alternative.identity());
     assert_eq!(default.pattern(), alternative.pattern());
@@ -213,10 +204,7 @@ fn cell_iterator_keeps_exact_length_when_skipping_rows() {
     for profile in [VisualProfile::AvatarV1, VisualProfile::DenseV1] {
         let icon = Identicon::with_config(
             IdentityDigest::from_seed(b"iterator"),
-            VisualConfig {
-                profile,
-                ..VisualConfig::default()
-            },
+            VisualConfig::default().with_profile(profile),
         );
         let pattern = icon.pattern();
         let width = pattern.grid();
@@ -292,11 +280,9 @@ fn validation_errors_retain_actionable_details() {
 #[test]
 fn layout_preflight_and_renderer_agree_across_all_supported_edges() {
     for profile in [VisualProfile::AvatarV1, VisualProfile::DenseV1] {
-        let icon = VisualConfig {
-            profile,
-            ..VisualConfig::default()
-        }
-        .derive(b"", b"layout");
+        let icon = VisualConfig::default()
+            .with_profile(profile)
+            .derive(b"", b"layout");
         let grid = u32::try_from(profile.grid()).unwrap();
         for edge in 1..=Layout::MAX_EDGE {
             let last = edge.saturating_sub(grid) / 2;
@@ -310,4 +296,25 @@ fn layout_preflight_and_renderer_agree_across_all_supported_edges() {
             }
         }
     }
+}
+
+#[test]
+fn configuration_constructors_preserve_v1_defaults() {
+    let identity = IdentityDigest::in_namespace(b"accounts", b"alice");
+    assert_eq!(
+        Identicon::in_namespace(b"accounts", b"alice"),
+        Identicon::from_identity(identity)
+    );
+    let config = VisualConfig::default()
+        .with_profile(VisualProfile::DenseV1)
+        .with_symmetry(Symmetry::Vertical)
+        .with_palette(Palette::DARK);
+    assert_eq!(
+        config,
+        VisualConfig::new(VisualProfile::DenseV1, Symmetry::Vertical, Palette::DARK)
+    );
+    assert_eq!(
+        config.derive(b"accounts", b"alice"),
+        Identicon::with_config(identity, config)
+    );
 }

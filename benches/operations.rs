@@ -62,10 +62,7 @@ fn hash_comparison() {
 fn rendering() {
     let identity = IdentityDigest::from_seed(b"alice");
     for profile in [VisualProfile::AvatarV1, VisualProfile::DenseV1] {
-        let config = VisualConfig {
-            profile,
-            ..VisualConfig::default()
-        };
+        let config = VisualConfig::default().with_profile(profile);
         println!("Profile {profile:?}");
         measure("visual derivation only", 75_000, || {
             Identicon::with_config(*black_box(&identity), config)
@@ -108,10 +105,7 @@ fn rendering() {
         }
     }
 
-    let fixed_color = VisualConfig {
-        palette: Palette::new(&[[0; 3]], [255; 3]).unwrap(),
-        ..VisualConfig::default()
-    };
+    let fixed_color = VisualConfig::default().with_palette(Palette::new(&[[0; 3]], [255; 3]).unwrap());
     measure("single-colour derivation", 75_000, || {
         Identicon::with_config(*black_box(&identity), fixed_color)
     });
@@ -161,10 +155,7 @@ fn compression_tradeoff() {
     let mut buffer = Vec::new();
     for format in [PngFormat::Rgb8, PngFormat::Indexed1] {
         for compression in [PngCompression::Fast, PngCompression::Compact] {
-            let options = PngOptions {
-                format,
-                compression,
-            };
+            let options = PngOptions::new(format, compression);
             measure(&format!("{format:?} {compression:?} PNG 420"), 250, || {
                 buffer.clear();
                 renderer

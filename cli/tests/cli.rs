@@ -219,11 +219,7 @@ fn named_configuration_matches_the_library() {
     );
 
     let palette = Palette::new(&[[250; 3], [255, 255, 0]], [24; 3]).unwrap();
-    let config = VisualConfig {
-        profile: VisualProfile::DenseV1,
-        symmetry: Symmetry::Vertical,
-        palette,
-    };
+    let config = VisualConfig::new(VisualProfile::DenseV1, Symmetry::Vertical, palette);
     let icon = config.derive(b"org.example", b"alice");
     let renderer = Renderer::new(&icon, Layout::for_profile(63, config.profile).unwrap()).unwrap();
     let mut svg = String::new();

@@ -27,11 +27,7 @@ fn prepare(args: &Args) -> Result<(VisualConfig<'_>, Layout), String> {
         )
         .map_err(|err| err.to_string())?,
     };
-    let config = VisualConfig {
-        profile,
-        symmetry: options.symmetry.unwrap_or_default(),
-        palette,
-    };
+    let config = VisualConfig::new(profile, options.symmetry.unwrap_or_default(), palette);
 
     let edge = options.edge.unwrap_or_else(|| Layout::default().edge());
     let layout = match options.margin {
@@ -55,10 +51,7 @@ fn write_image(
         renderer
             .write_png_with_options(
                 &mut output,
-                PngOptions {
-                    format,
-                    compression,
-                },
+                PngOptions::new(format, compression),
             )
             .map_err(|err| err.to_string())?;
     } else {

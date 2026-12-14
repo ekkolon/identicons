@@ -20,11 +20,9 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
         (VisualProfile::DenseV1, "dense"),
     ] {
         for (palette, theme) in [(Palette::LIGHT, "light"), (Palette::DARK, "dark")] {
-            let config = VisualConfig {
-                profile,
-                palette,
-                ..VisualConfig::default()
-            };
+            let config = VisualConfig::default()
+                .with_profile(profile)
+                .with_palette(palette);
             let sizes: Vec<_> = SIZES
                 .into_iter()
                 .filter(|&edge| edge as usize >= profile.grid())

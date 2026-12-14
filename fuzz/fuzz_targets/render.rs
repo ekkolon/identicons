@@ -21,19 +21,19 @@ fuzz_target!(|bytes: &[u8]| {
     let raw = u32::from_le_bytes([raw0, raw1, raw2, raw3]);
     let _ = Layout::new(raw, u32::from(margin));
 
-    let config = VisualConfig {
-        profile: if flags & 1 == 0 {
+    let config = VisualConfig::new(
+        if flags & 1 == 0 {
             VisualProfile::AvatarV1
         } else {
             VisualProfile::DenseV1
         },
-        symmetry: match (flags >> 1) & 3 {
+        match (flags >> 1) & 3 {
             0 => Symmetry::Horizontal,
             1 => Symmetry::Vertical,
             _ => Symmetry::None,
         },
         palette,
-    };
+    );
     let icon = Identicon::with_config(IdentityDigest::from_seed(seed), config);
     let edge = u32::from(size % 64 + 1);
     let Ok(layout) = Layout::new(edge, u32::from(margin % 12)) else {

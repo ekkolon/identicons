@@ -20,10 +20,7 @@ fn qualify(profile: VisualProfile) {
     let width = grid.div_ceil(2);
     let mask = (1_u32 << width) - 1;
     let bits = grid * width;
-    let config = VisualConfig {
-        profile,
-        ..VisualConfig::default()
-    };
+    let config = VisualConfig::default().with_profile(profile);
     let mut frequency = vec![0_u32; bits];
     let mut adjacent = vec![0_u32; bits - 1];
     let mut palette = [0_u32; 64];
