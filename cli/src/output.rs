@@ -4,6 +4,25 @@ use std::{
     path::Path,
 };
 
+/// Catch accidental input/output aliases, including an implicit filename.
+/// This is a preflight check, not a lock against concurrent path changes.
+pub(super) fn check_distinct(input: &Path, output: &Path) -> io::Result<()> {
+    match fs::metadata(output) {
+        Ok(meta) if meta.is_file() => {
+            if same_file::is_same_file(input, output)? {
+                return Err(io::Error::new(
+                    io::ErrorKind::InvalidInput,
+                    "refusing to overwrite the seed file",
+                ));
+            }
+        }
+        Ok(_) => {}
+        Err(err) if err.kind() == io::ErrorKind::NotFound => {}
+        Err(err) => return Err(err),
+    }
+    Ok(())
+}
+
 /// Stage regular file output beside its destination and publish after encoding.
 pub(super) fn write_file(
     path: &Path,
@@ -31,8 +50,11 @@ pub(super) fn write_file(
     #[cfg(unix)]
     {
         use std::os::unix::fs::PermissionsExt;
-        // Match ordinary file creation: the operating system applies umask.
-        builder.permissions(fs::Permissions::from_mode(0o666));
+        // Keep replacement bytes private until the original permissions are
+        // restored. New destinations follow the process umask.
+        if existing_permissions.is_none() {
+            builder.permissions(fs::Permissions::from_mode(0o666));
+        }
     }
     let mut temporary = builder.tempfile_in(parent).map_err(|err| err.to_string())?;
     encode(temporary.as_file_mut())?;
@@ -96,6 +118,7 @@ mod tests {
         fs::write(&file, b"previous image").unwrap();
         fs::set_permissions(&file, fs::Permissions::from_mode(0o640)).unwrap();
         write_file(&file, false, |output| {
+            assert_eq!(output.metadata().unwrap().permissions().mode() & 0o077, 0);
             output
                 .write_all(b"new image")
                 .map_err(|err| err.to_string())

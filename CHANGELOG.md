@@ -2,6 +2,10 @@
 
 ## Unreleased
 
+- Validate profile and margin compatibility before reading input with
+  `Layout::validate_for`. Reject image destinations that alias the seed file.
+- Keep staged replacement files private on Unix until encoding succeeds.
+
 - Add `IdentityDigest::FORMAT` and `IdentityDigest::from_user_id`. The library
   and CLI share one allocation-free decimal conversion.
 - Expose typed error kinds for palette, layout, rendering and PNG failures.

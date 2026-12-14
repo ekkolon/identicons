@@ -2,8 +2,9 @@
 
 #![forbid(unsafe_code)]
 
+use std::borrow::Cow;
 use std::io::{self, BufWriter, IsTerminal, Write};
-use std::path::Path;
+use std::path::PathBuf;
 use std::process::ExitCode;
 
 use identicons::{Identicon, Layout, Palette, PngOptions, Renderer, VisualConfig};
@@ -38,6 +39,9 @@ fn prepare(args: &Args) -> Result<(VisualConfig<'_>, Layout), String> {
         None => Layout::for_profile(edge, profile),
     }
     .map_err(|err| err.to_string())?;
+    layout
+        .validate_for(profile)
+        .map_err(|err| err.to_string())?;
     Ok((config, layout))
 }
 
@@ -63,7 +67,30 @@ fn write_image(
     output.flush().map_err(|err| err.to_string())
 }
 
+fn destination(args: &Args, format: Format) -> Option<Cow<'_, std::path::Path>> {
+    if let Some(path) = args.output.as_deref() {
+        return Some(Cow::Borrowed(path));
+    }
+    if args.info {
+        return None;
+    }
+    let extension = format.extension();
+    let name = match &args.source {
+        Source::Id(id) => format!("{id}.{extension}"),
+        Source::Seed(_) | Source::File(_) => format!("identicon.{extension}"),
+    };
+    Some(Cow::Owned(PathBuf::from(name)))
+}
+
 fn run(args: &Args, icon: &Identicon, renderer: &Renderer<'_>) -> Result<(), String> {
+    let format = args.options.format.unwrap_or_default();
+    let path = destination(args, format);
+    if let (Source::File(input), Some(output)) = (&args.source, path.as_deref()) {
+        if output.as_os_str() != "-" {
+            output::check_distinct(input, output)
+                .map_err(|err| format!("{}: {err}", output.display()))?;
+        }
+    }
     if args.info {
         let [r, g, b] = icon.color();
         write!(
@@ -73,18 +100,13 @@ fn run(args: &Args, icon: &Identicon, renderer: &Renderer<'_>) -> Result<(), Str
             icon.grid_ascii()
         )
         .map_err(|err| err.to_string())?;
-        if args.output.is_none() {
-            return Ok(());
-        }
     }
 
-    let format = args.options.format.unwrap_or_default();
+    let Some(path) = path.as_deref() else {
+        return Ok(());
+    };
     let compression = args.options.compression.unwrap_or_default();
-    if args
-        .output
-        .as_deref()
-        .is_some_and(|path| path.as_os_str() == "-")
-    {
+    if path.as_os_str() == "-" {
         let stdout = io::stdout();
         if format.png().is_some() && stdout.is_terminal() {
             return Err("refusing to write a PNG to a terminal; redirect or use -o <FILE>".into());
@@ -92,17 +114,6 @@ fn run(args: &Args, icon: &Identicon, renderer: &Renderer<'_>) -> Result<(), Str
         return write_image(renderer, format, compression, BufWriter::new(stdout.lock()));
     }
 
-    let default_name;
-    let path = if let Some(path) = args.output.as_deref() {
-        path
-    } else {
-        let extension = format.extension();
-        default_name = match &args.source {
-            Source::Id(id) => format!("{id}.{extension}"),
-            Source::Seed(_) | Source::File(_) => format!("identicon.{extension}"),
-        };
-        Path::new(&default_name)
-    };
     output::write_file(path, args.in_place, |file| {
         write_image(renderer, format, compression, BufWriter::new(file))
     })
@@ -110,7 +121,7 @@ fn run(args: &Args, icon: &Identicon, renderer: &Renderer<'_>) -> Result<(), Str
 }
 
 fn fail(code: u8, msg: &str) -> ExitCode {
-    eprintln!("identicon: {msg}");
+    let _ = writeln!(io::stderr().lock(), "identicon: {msg}");
     ExitCode::from(code)
 }
 
