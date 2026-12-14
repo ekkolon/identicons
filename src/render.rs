@@ -191,6 +191,22 @@ pub enum RenderErrorKind {
         /// Required length in bytes.
         expected: usize,
     },
+    /// A strided image cannot fit one complete row in its stride.
+    Stride {
+        /// Supplied stride in bytes.
+        actual: usize,
+        /// Minimum stride in bytes.
+        minimum: usize,
+    },
+    /// The strided buffer is shorter than its last active pixel.
+    BufferTooSmall {
+        /// Supplied length in bytes.
+        actual: usize,
+        /// Minimum length in bytes.
+        minimum: usize,
+    },
+    /// The strided buffer length cannot be represented on this platform.
+    BufferSize,
 }
 
 impl RenderError {
@@ -206,8 +222,15 @@ impl fmt::Display for RenderError {
         match self.0 {
             RenderErrorKind::Row { row, edge } => write!(f, "row {row} is outside 0..{edge}"),
             RenderErrorKind::Buffer { actual, expected } => {
-                write!(f, "RGB buffer has {actual} bytes, expected {expected}")
+                write!(f, "pixel buffer has {actual} bytes, expected {expected}")
             }
+            RenderErrorKind::Stride { actual, minimum } => {
+                write!(f, "stride has {actual} bytes, requires at least {minimum}")
+            }
+            RenderErrorKind::BufferTooSmall { actual, minimum } => {
+                write!(f, "pixel buffer has {actual} bytes, requires at least {minimum}")
+            }
+            RenderErrorKind::BufferSize => f.write_str("strided buffer size exceeds this platform's limit"),
         }
     }
 }
@@ -302,6 +325,120 @@ impl<'a> Renderer<'a> {
         Ok(())
     }
 
+    /// Exact number of bytes required for one tightly packed opaque RGBA8 row.
+    #[must_use]
+    pub const fn rgba_row_len(&self) -> usize {
+        self.edge as usize * 4
+    }
+
+    /// Exact number of bytes required for a tightly packed opaque RGBA8 image.
+    #[must_use]
+    pub const fn rgba_len(&self) -> usize {
+        self.rgba_row_len() * self.edge as usize
+    }
+
+    /// Render one opaque RGBA8 row into an exactly sized buffer.
+    ///
+    /// # Errors
+    ///
+    /// Returns an error without writing if the row or buffer length is invalid.
+    pub fn render_rgba_row(&self, row: usize, output: &mut [u8]) -> Result<(), RenderError> {
+        if row >= self.edge as usize {
+            return Err(RenderError(RenderErrorKind::Row {
+                row,
+                edge: self.edge,
+            }));
+        }
+        check_buffer(output.len(), self.rgba_row_len())?;
+        self.paint_rgba_bits(self.row_bits(row), output);
+        Ok(())
+    }
+
+    /// Render a tightly packed row-major RGBA8 image with alpha set to 255.
+    ///
+    /// # Errors
+    ///
+    /// Returns an error without writing if the buffer length is incorrect.
+    pub fn render_rgba_into(&self, output: &mut [u8]) -> Result<(), RenderError> {
+        check_buffer(output.len(), self.rgba_len())?;
+        self.render_rgba_strided(self.rgba_row_len(), output)
+    }
+
+    /// Render RGB8 into a buffer whose rows start `stride` bytes apart.
+    ///
+    /// Padding between rows and bytes after the final row remain unchanged.
+    /// The buffer must extend through the last active pixel; padding after
+    /// the last row is optional.
+    ///
+    /// # Errors
+    ///
+    /// Returns an error without writing if the stride or buffer is invalid.
+    pub fn render_rgb_strided(&self, stride: usize, output: &mut [u8]) -> Result<(), RenderError> {
+        self.paint_strided(stride, self.rgb_row_len(), output, Self::paint_bits)
+    }
+
+    /// Render opaque RGBA8 into a buffer whose rows start `stride` bytes apart.
+    ///
+    /// All active pixels have alpha 255. Padding and trailing bytes remain
+    /// unchanged, as with [`Self::render_rgb_strided`].
+    ///
+    /// # Errors
+    ///
+    /// Returns an error without writing if the stride or buffer is invalid.
+    pub fn render_rgba_strided(&self, stride: usize, output: &mut [u8]) -> Result<(), RenderError> {
+        self.paint_strided(stride, self.rgba_row_len(), output, Self::paint_rgba_bits)
+    }
+
+    fn paint_strided(
+        &self,
+        stride: usize,
+        row_len: usize,
+        output: &mut [u8],
+        mut paint: impl FnMut(&Self, u32, &mut [u8]),
+    ) -> Result<(), RenderError> {
+        if stride < row_len {
+            return Err(RenderError(RenderErrorKind::Stride {
+                actual: stride,
+                minimum: row_len,
+            }));
+        }
+        let edge = self.edge as usize;
+        let minimum = stride
+            .checked_mul(edge - 1)
+            .and_then(|offset| offset.checked_add(row_len))
+            .filter(|&bytes| isize::try_from(bytes).is_ok())
+            .ok_or(RenderError(RenderErrorKind::BufferSize))?;
+        if output.len() < minimum {
+            return Err(RenderError(RenderErrorKind::BufferTooSmall {
+                actual: output.len(),
+                minimum,
+            }));
+        }
+
+        for row in 0..edge {
+            let start = row * stride;
+            paint(self, self.row_bits(row), &mut output[start..start + row_len]);
+        }
+        Ok(())
+    }
+
+    fn paint_rgba_bits(&self, bits: u32, output: &mut [u8]) {
+        let [r, g, b] = self.icon.background();
+        let background = [r, g, b, 255];
+        for pixel in output.chunks_exact_mut(4) {
+            pixel.copy_from_slice(&background);
+        }
+        let [r, g, b] = self.icon.color();
+        let foreground = [r, g, b, 255];
+        for (column, run) in foreground_runs(bits) {
+            let start = (self.origin + column * self.pitch) * 4;
+            let end = start + run * self.pitch * 4;
+            for pixel in output[start..end].chunks_exact_mut(4) {
+                pixel.copy_from_slice(&foreground);
+            }
+        }
+    }
+
     fn paint_image(&self, output: &mut [u8]) {
         let stride = self.rgb_row_len();
         let band_len = stride * self.pitch;
@@ -364,13 +501,15 @@ impl<'a> Renderer<'a> {
     }
 
     fn paint_row(&self, row: usize, output: &mut [u8]) {
+        self.paint_bits(self.row_bits(row), output);
+    }
+
+    fn row_bits(&self, row: usize) -> u32 {
         let cells = self.icon.pattern().rows();
-        let bits = row
-            .checked_sub(self.origin)
+        row.checked_sub(self.origin)
             .and_then(|inner| cells.get(inner / self.pitch))
             .copied()
-            .unwrap_or_default();
-        self.paint_bits(bits, output);
+            .unwrap_or_default()
     }
 
     fn paint_bits(&self, bits: u32, output: &mut [u8]) {
@@ -633,7 +772,6 @@ fn write_svg_run(output: &mut impl fmt::Write, coordinates: [usize; 5]) -> fmt::
     output.write_str(core::str::from_utf8(&command[..=end]).map_err(|_| fmt::Error)?)
 }
 
-#[cfg(any(feature = "svg", feature = "png"))]
 fn foreground_runs(mut bits: u32) -> impl Iterator<Item = (usize, usize)> {
     core::iter::from_fn(move || {
         if bits == 0 {

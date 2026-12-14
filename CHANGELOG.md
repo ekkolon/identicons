@@ -36,7 +36,8 @@ Apache License, Version 2.0, at your option.
   namespace and seed with the selected visual settings.
 - Added `Layout::for_profile` for scaled margins and `Layout::validate_for`
   to check a layout before reading the seed.
-- Added rendering into caller-owned RGB8 buffers or individual scanlines,
+- Added rendering into caller-owned RGB8 and opaque RGBA8 buffers, including
+  strided layouts and individual scanlines,
   SVG formatting and streaming PNG output. PNG supports RGB8 and one-bit
   indexed colour with fast or compact compression.
 - Added `kind()` to streaming seed length, palette, layout, rendering and PNG errors.

@@ -192,12 +192,12 @@ impl IdentityHasher {
     /// declared number of remaining bytes.
     pub fn update(&mut self, seed: &[u8]) -> Result<(), SeedLengthError> {
         let supplied = seed.len() as u64;
-        let remaining = self.remaining.checked_sub(supplied).ok_or(SeedLengthError(
-            SeedLengthErrorKind::Oversized {
+        let Some(remaining) = self.remaining.checked_sub(supplied) else {
+            return Err(SeedLengthError(SeedLengthErrorKind::Oversized {
                 remaining: self.remaining,
                 supplied,
-            },
-        ))?;
+            }));
+        };
         self.state.update(seed);
         self.remaining = remaining;
         Ok(())
