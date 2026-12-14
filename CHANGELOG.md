@@ -2,6 +2,11 @@
 
 ## Unreleased
 
+- Add `IdentityDigest::FORMAT` and `IdentityDigest::from_user_id`. The library
+  and CLI share one allocation-free decimal conversion.
+- Expose typed error kinds for palette, layout, rendering and PNG failures.
+- Publish V1 conformance vectors covering both profiles and all symmetry modes.
+
 - Separate the `identicons` library from the Clap-based `identicons-cli`
   package. The executable is `identicon`; CLI dependencies are not library features.
 
@@ -10,8 +15,8 @@
   use the `identicons` domain prefix.
 - Add a 27 × 27 dense profile, configurable mirroring and validated RGB8
   palettes for light and dark backgrounds.
-- Make the default library `no_std` and allocation-free. Enable output and
-  CLI features explicitly.
+- Make the default library `no_std` and allocation-free. Enable optional output
+  features explicitly. Install the CLI separately with `cargo install identicons-cli --locked`.
 - Add checked raster layouts, caller-owned RGB8 buffers and scanlines, SVG
   output and streaming PNG encoding.
 

@@ -217,14 +217,60 @@ Miri covered digest length and parsing errors plus invalid raster
 bounds. The regular and extended workflow files provide the exact
 target and toolchain matrix.
 
+## V1 implementation review
+
+The identity and visual preimages have distinct domain bytes after the
+shared magic and version bytes. Identity uses 1, shape uses 2 and colour
+uses 3. Within the identity domain, both variable fields have a fixed
+eight-byte length prefix. Reading the namespace length determines the
+start of the seed length, which determines the end of the frame. Two
+different byte pairs therefore cannot encode the same frame. This
+property says nothing about whether their hashes collide. Two application
+values can still map to the same byte pair before framing. Numeric IDs
+deliberately use their decimal representation.
+
+Both streaming and one-shot derivation initialize the same SHA3-512 state.
+The streaming path checks the remaining length before updating the state
+and consumes the hasher on finalization. Neither path normalizes text,
+performs key management or authenticates the input. Preserve the format
+identifier with stored digests. A future framing or algorithm change
+requires a new identifier and new vectors.
+
+Grid capacity and decoding use the same dimensions. The decoder takes
+at most 27 bits per row. The largest starting offset is 702 bits for the
+last row of an unmirrored 27 × 27 pattern. Its eight-byte window starts
+at byte 87 and ends at byte 94 in the 96-byte buffer. The unit test
+checks every isolated bit position, trailing padding and the blank case
+against a coordinate-based reference. This includes positions 511 and
+512 across the two pattern blocks. These finite checks complement the
+independently generated pixel vectors. They do not prove Rust equivalence.
+
+The portable CI job runs the library, identity and visual tests under
+WASI and big-endian s390x Linux. The CLI and PNG tests run on the native
+matrix. Keep the compact fixtures and JSON synchronized with
+`python3 scripts/generate-vectors.py --check`. Treat any change to an
+existing V1 digest or RGB checksum as a compatibility review event.
+PNG compression bytes may vary.
+
 ## Release status
 
-Publish `identicons` first, then `identicons-cli`. Both packages use the
-same repository; the installed executable is `identicon`.
+Run these commands from a clean release candidate on current stable Cargo.
+
+```sh
+cargo package --workspace --locked --all-features
+cargo publish --workspace --locked --dry-run
+```
+
+Workspace packaging verifies the CLI against the packaged library through
+Cargo's temporary registry. A CLI-only dry run before the dependency is
+available on crates.io cannot do this. Check archive contents and the
+resolved library version. Publish `identicons` first, then `identicons-cli`.
+The installed executable is `identicon`.
 
 The unreleased V1 formats use the `identicons` domain prefix. Earlier
-pre-release fixtures are superseded; no compatibility mode is provided.
-Compare a recomputed full digest
-with a trusted digest to check that the seed and namespace match.
-Authentication requires a trusted reference or an authenticated
-protocol. An independent cryptographic and API review remains open.
+pre-release fixtures are superseded. No compatibility mode is provided.
+
+Independent cryptographic and API sign-off remains open. Record the
+reviewer, exact commit, reviewed formats, public API scope, findings and
+their disposition before freezing V1. Recheck any subsequent change to
+framing, defaults, format mapping or exported types against that review.
