@@ -5,3 +5,5 @@ target/
 fuzz/artifacts/
 fuzz/corpus/
 fuzz/coverage/
+
+verification/.lake/

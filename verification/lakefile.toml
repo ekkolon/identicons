@@ -1,0 +1,4 @@
+name = "Audit"
+defaultTargets = ["Spec"]
+[[lean_lib]]
+name = "Spec"

@@ -28,6 +28,30 @@ jobs:
       - run: cargo test --workspace --locked --all-features
       - run: cargo test --workspace --release --locked --all-features
 
+  model:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@9f698171ed81b15d1823a05fc7211befd50c8ae0
+        with: { persist-credentials: false }
+        env: { GIT_DEFAULT_HASH: sha256 }
+      - uses: dtolnay/rust-toolchain@d915a31d3cb64096b97269d1c7dd6373c82e7d31
+        with: { toolchain: stable }
+      - name: Install checked Lean release
+        working-directory: ${{ runner.temp }}
+        run: |
+          curl -fsSL --retry 3 https://github.com/leanprover/lean4/releases/download/v4.19.0/lean-4.19.0-linux.tar.zst -o lean.zst
+          echo "6fe3ce97a58f44e2b3567d455b994eacec5bfe9ae7774f2a573444480ba813fe  lean.zst" | sha256sum --check
+          tar --zstd -xf lean.zst
+          echo "$RUNNER_TEMP/lean-4.19.0-linux/bin" >> "$GITHUB_PATH"
+      - run: cargo build --locked -p identicons-cli
+      - name: Check model, axiom inventory and agreement with the CLI
+        working-directory: verification
+        run: |
+          lake build
+          lake env lean -DwarningAsError=true Spec.lean > "$RUNNER_TEMP/axioms.txt"
+          diff -u axioms.txt "$RUNNER_TEMP/axioms.txt"
+          python3 compare.py ../target/debug/identicon
+
   portable:
     runs-on: ubuntu-latest
     strategy:
@@ -125,5 +149,5 @@ jobs:
           mkdir -p "$RUNNER_TEMP/cargo-deny"
           tar --extract --gzip --file "$archive" --directory "$RUNNER_TEMP/cargo-deny" --strip-components=1
           echo "$RUNNER_TEMP/cargo-deny" >> "$GITHUB_PATH"
-      - run: cargo deny --locked check
+      - run: cargo deny --workspace --locked check
       - run: cargo deny --locked --manifest-path fuzz/Cargo.toml --config deny.toml check
