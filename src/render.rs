@@ -610,8 +610,19 @@ impl<'a> Renderer<'a> {
     /// encoding fails. Internal encoder allocations may still abort on OOM.
     #[cfg(feature = "png")]
     pub fn to_png(&self, format: PngFormat) -> Result<alloc::vec::Vec<u8>, PngError> {
+        self.to_png_with_options(PngOptions::new(format, PngCompression::default()))
+    }
+
+    /// Return a PNG with an explicit pixel encoding and compression strategy.
+    ///
+    /// # Errors
+    ///
+    /// Returns an error on scanline or collected-buffer allocation failure,
+    /// or encoding failure. Internal encoder allocations may still abort on OOM.
+    #[cfg(feature = "png")]
+    pub fn to_png_with_options(&self, options: PngOptions) -> Result<alloc::vec::Vec<u8>, PngError> {
         let mut output = PngBuffer::default();
-        self.write_png_with_format(&mut output, format)?;
+        self.write_png_with_options(&mut output, options)?;
         Ok(output.0)
     }
 
@@ -652,6 +663,7 @@ impl<'a> Renderer<'a> {
         use std::io::Write;
 
         let mut encoder = png::Encoder::new(output, self.edge, self.edge);
+        encoder.set_source_srgb(png::SrgbRenderingIntent::Perceptual);
         let [br, bg, bb] = self.icon.background();
         let [fr, fg, fb] = self.icon.color();
         let palette = [br, bg, bb, fr, fg, fb];
@@ -733,6 +745,31 @@ impl Identicon {
     #[cfg(feature = "png")]
     pub fn to_png(&self) -> Result<alloc::vec::Vec<u8>, PngError> {
         Renderer::with_default_layout(self).to_png(PngFormat::default())
+    }
+
+    /// Return a PNG with explicit encoding options using the default layout.
+    ///
+    /// # Errors
+    ///
+    /// Returns an error on scanline or collected-buffer allocation failure,
+    /// or encoding failure. Internal encoder allocations may still abort on OOM.
+    #[cfg(feature = "png")]
+    pub fn to_png_with_options(&self, options: PngOptions) -> Result<alloc::vec::Vec<u8>, PngError> {
+        Renderer::with_default_layout(self).to_png_with_options(options)
+    }
+
+    /// Write a PNG with explicit encoding options using the default layout.
+    ///
+    /// # Errors
+    ///
+    /// Returns an error if scanline allocation, encoding or writing fails.
+    #[cfg(feature = "png")]
+    pub fn write_png_with_options(
+        &self,
+        output: impl std::io::Write,
+        options: PngOptions,
+    ) -> Result<(), PngError> {
+        Renderer::with_default_layout(self).write_png_with_options(output, options)
     }
 
     /// Write a PNG using the default raster layout.

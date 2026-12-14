@@ -208,7 +208,7 @@ impl<'a> VisualConfig<'a> {
 
     /// Select a different validated palette.
     #[must_use]
-    pub const fn with_palette<'b>(self, palette: Palette<'b>) -> VisualConfig<'b> {
+    pub const fn with_palette(self, palette: Palette<'_>) -> VisualConfig<'_> {
         VisualConfig::new(self.profile, self.symmetry, palette)
     }
 

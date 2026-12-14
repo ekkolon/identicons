@@ -144,7 +144,7 @@ pixel. Strided output preserves the same active pixels and leaves
 padding and trailing bytes untouched. One-bit indexed PNG uses index 0 for background
 and 1 for foreground. PNG packs the leftmost pixel into the most significant
 bit of each scanline's first byte. Both PNG modes decode to the same RGB8
-pixels. Encoder versions and compression settings can change file bytes.
+pixels. PNG output declares the sRGB source color space. Encoder versions and compression settings can change file bytes.
 
 SVG uses the same edge and cell coordinates. The renderer draws a solid
 background and groups adjacent filled cells in each row into horizontal
