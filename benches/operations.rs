@@ -122,6 +122,7 @@ fn rendering() {
         }
     }
 
+    println!("Standalone operations");
     let fixed_color =
         VisualConfig::default().with_palette(Palette::new(&[[0; 3]], [255; 3]).unwrap());
     measure("single-colour derivation", 75_000, || {
@@ -148,6 +149,7 @@ fn rendering() {
 }
 
 fn mixed_png_batch() {
+    println!("Mixed PNG batch");
     let icons: [Identicon; 16] =
         core::array::from_fn(|index| Identicon::from_seed(&(index as u64).to_le_bytes()));
     let renderers = icons.each_ref().map(Renderer::with_default_layout);
@@ -168,6 +170,7 @@ fn mixed_png_batch() {
 }
 
 fn compression_tradeoff() {
+    println!("Compression tradeoff");
     let avatar = Identicon::from_seed(b"alice");
     let renderer = Renderer::with_default_layout(&avatar);
     let mut buffer = Vec::new();
