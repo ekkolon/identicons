@@ -379,3 +379,23 @@ fn source_conflicts_and_stdout_conflicts_are_usage_errors() {
         assert!(output.stdout.is_empty(), "{args:?}");
     }
 }
+
+#[test]
+fn namespaced_numeric_ids_match_canonical_text() {
+    for id in [0, 10, u64::MAX] {
+        let decimal = id.to_string();
+        let info = |args: &[&str]| {
+            let output = bin()
+                .args(args)
+                .args(["--namespace", "org.users", "--info"])
+                .output()
+                .unwrap();
+            assert!(output.status.success());
+            output.stdout
+        };
+        let numeric = info(&[&decimal]);
+        assert_eq!(numeric, info(&["--seed", &decimal]));
+        let digest = identicons::IdentityDigest::from_user_id(b"org.users", id);
+        assert!(numeric.starts_with(format!("sha3-512 {digest}\n").as_bytes()));
+    }
+}

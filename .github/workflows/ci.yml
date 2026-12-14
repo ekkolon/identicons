@@ -69,9 +69,8 @@ jobs:
       - run: cargo clippy --workspace --all-targets --all-features --locked -- -D warnings
       - run: cargo doc --workspace --all-features --no-deps --locked
         env: { RUSTDOCFLAGS: "-D warnings" }
-      - run: cargo package -p identicons --locked --all-features
-      # CLI package verification needs the library to be published first.
-      - run: cargo package -p identicons-cli --locked --list
+      - name: Verify the CLI against the packaged library
+        run: cargo package --workspace --locked --all-features
       - name: Enforce CLI dependency isolation
         run: |
           cargo tree -p identicons --locked --all-features --edges normal --prefix none > library-tree.txt

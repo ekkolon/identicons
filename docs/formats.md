@@ -117,3 +117,25 @@ floor when the target comes from a known identity. Centre-only targets
 are twice as likely as other targets conditional on distinct identities.
 The dense profile needs more display pixels and has no corresponding
 bound on how often humans mistake one image for another.
+
+## Conformance vectors
+
+[Download the V1 vectors](../tests/conformance-v1.json) for implementations
+in other languages. All hexadecimal strings encode bytes in order.
+
+1. For each identity case, decode `namespace_hex` and `seed_hex`. Repeat
+   the decoded seed `repeat` times before framing it. Compare the full
+   digest with `digest_hex`.
+2. Derive `visual_input` once. For each visual case use that digest, the
+   numeric profile and symmetry identifiers above, and the named palette
+   in its supplied order. Compare both RGB colours and every row. Each
+   row runs left to right with `1` for foreground.
+3. Render at the supplied edge and minimum margin. Compare `rgb8_sha3_512`
+   against plain SHA3-512 of the top-to-bottom, tightly packed RGB8 bytes.
+   Exclude row padding, container bytes and the identity framing prefix.
+
+Run `python3 scripts/generate-vectors.py --check` to verify the JSON and
+the compact Rust fixtures against the Python reference. The reference
+uses hashlib and shares the offline palette generator. Matching a finite
+set of cases provides regression evidence. It does not establish equivalence
+on every possible input.
