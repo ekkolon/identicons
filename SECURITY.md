@@ -65,7 +65,7 @@ The CLI can expose arguments through shell history and process listings.
   returning an error. When replacing a file, stage output and check the
   result of the final flush before replacing the destination.
 
-The [CLI](cli/README.md#write-a-file-or-pipe-the-result) stages named
+The [CLI](https://github.com/ekkolon/identicons/tree/main/cli#write-a-file-or-pipe-the-result) stages named
 output by default and refuses existing destinations unless replacement
 is explicitly requested. Keep input and output paths stable during the command.
 The alias check does not lock the filesystem, and `--in-place` writes
@@ -73,4 +73,4 @@ directly to the destination.
 
 See the [collision model](docs/formats.md#collision-model) for the
 assumptions behind exact-image probabilities and the
-[verification guide](verification/README.md) for the scope of the proofs.
+[verification guide](https://github.com/ekkolon/identicons/blob/main/verification/README.md) for the scope of the proofs.
