@@ -49,10 +49,7 @@ fn write_image(
 ) -> Result<(), String> {
     if let Some(format) = format.png() {
         renderer
-            .write_png_with_options(
-                &mut output,
-                PngOptions::new(format, compression),
-            )
+            .write_png_with_options(&mut output, PngOptions::new(format, compression))
             .map_err(|err| err.to_string())?;
     } else {
         write!(output, "{}", renderer.svg()).map_err(|err| err.to_string())?;

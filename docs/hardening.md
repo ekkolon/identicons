@@ -212,7 +212,9 @@ Rust 1.94.0 on a shared AMD EPYC 9V45 Linux x86-64 host.
 File sizes depend on the input, layout and encoder version. At this edge
 the encoder takes a 1,260-byte RGB8 scanline or a 53-byte indexed scanline
 in addition to its internal buffers and any collected output. The harness
-does not measure peak memory use.
+does not measure peak memory use. The collected PNG output grows through
+fallible reservations; encoder-internal allocations are not covered by that
+contract.
 
 ### Earlier optimisation measurements
 

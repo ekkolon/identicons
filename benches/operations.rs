@@ -105,7 +105,8 @@ fn rendering() {
         }
     }
 
-    let fixed_color = VisualConfig::default().with_palette(Palette::new(&[[0; 3]], [255; 3]).unwrap());
+    let fixed_color =
+        VisualConfig::default().with_palette(Palette::new(&[[0; 3]], [255; 3]).unwrap());
     measure("single-colour derivation", 75_000, || {
         Identicon::with_config(*black_box(&identity), fixed_color)
     });

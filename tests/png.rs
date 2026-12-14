@@ -131,7 +131,7 @@ fn indexed_png_preserves_pixels_at_byte_and_cell_boundaries() {
         (VisualProfile::DenseV1, 420),
     ] {
         let icon = VisualConfig::new(profile, Symmetry::None, Palette::DARK)
-        .derive(b"example.test", b"packed pixels");
+            .derive(b"example.test", b"packed pixels");
         let renderer = Renderer::new(&icon, Layout::for_profile(edge, profile).unwrap()).unwrap();
         let indexed = renderer.to_png(PngFormat::Indexed1).unwrap();
         let mut decoder = png::Decoder::new(std::io::Cursor::new(indexed));
