@@ -96,6 +96,27 @@ fuzz_target!(|bytes: &[u8]| {
         );
     }
 
+    let row_len = renderer.indexed_row_len();
+    let stride = row_len + usize::from(flags % 7);
+    let mut indexed = vec![0xa5; stride * edge];
+    renderer
+        .render_indexed_strided(stride, &mut indexed)
+        .unwrap();
+    for (row, rgb) in indexed
+        .chunks_exact(stride)
+        .zip(image.chunks_exact(renderer.rgb_row_len()))
+    {
+        for x in 0..row_len * 8 {
+            let bit = row[x / 8] & (0x80 >> (x % 8)) != 0;
+            if x < edge {
+                assert_eq!(bit, rgb[x * 3..x * 3 + 3] == icon.color());
+            } else {
+                assert!(!bit);
+            }
+        }
+        assert!(row[row_len..].iter().all(|&byte| byte == 0xa5));
+    }
+
     if flags & 8 == 0 {
         let mut svg = String::new();
         renderer.write_svg(&mut svg).unwrap();

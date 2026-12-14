@@ -143,8 +143,15 @@ pub extern "C" fn qualify() -> u32 {
     let renderer = Renderer::new(&icon, layout).unwrap();
     let mut rgb = [0; 16 * 16 * 3];
     let mut rgba = [0; 16 * 16 * 4];
+    let mut indexed = [0; 2 * 16];
     renderer.render_rgb_into(&mut rgb).unwrap();
     renderer.render_rgba_into(&mut rgba).unwrap();
+    renderer.render_indexed_into(&mut indexed).unwrap();
+
+    for (offset, pixel) in rgb.chunks_exact(3).enumerate() {
+        let bit = indexed[offset / 8] & (0x80 >> (offset % 8)) != 0;
+        assert_eq!(bit, pixel == icon.color());
+    }
 
     for (rgb, rgba) in rgb.chunks_exact(3).zip(rgba.chunks_exact(4)) {
         assert_eq!(rgb, &rgba[..3]);

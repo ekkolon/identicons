@@ -129,7 +129,8 @@ cargo tree --locked -p identicons-cli -e normal
 
 The library supports targets with at least 32-bit pointers. The downstream
 job also links and executes a WebAssembly consumer without `std` or a global
-allocator, exercising identity, RGB8, RGBA8, ASCII and SVG operations.
+allocator, exercising identity, RGB8, RGBA8, packed indexed output, ASCII
+and SVG operations.
 
 CI cross-compiles the library with SVG on Thumb, bare-metal RISC-V,
 WebAssembly and AArch64 Linux using the minimum Rust version. Separate
@@ -212,7 +213,8 @@ python3 scripts/benchmark-report.py --output target/benchmark-report --allocatio
 ```
 
 The performance workflow runs this command on benchmark changes and manual
-dispatch. Reports identify the commit, toolchain and host; process RSS and
+dispatch. Reports are retained as workflow artifacts for 30 days and identify
+the commit, toolchain and host; process RSS and
 Valgrind allocation counts include runtime and argument parsing overhead.
 Compare identical operations on the same host and toolchain. Do not treat
 shared-runner timing differences as definitive regressions.
