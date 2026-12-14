@@ -316,3 +316,57 @@ fn configuration_constructors_preserve_v1_defaults() {
         Identicon::with_config(identity, config)
     );
 }
+
+#[test]
+fn strided_and_rgba_rendering_preserve_pixels_and_padding() {
+    for profile in [VisualProfile::AvatarV1, VisualProfile::DenseV1] {
+        let icon = VisualConfig::default()
+            .with_profile(profile)
+            .derive(b"test", b"rgba");
+        let renderer =
+            Renderer::new(&icon, Layout::for_profile(33, profile).unwrap()).unwrap();
+        let mut rgb = vec![0; renderer.rgb_len()];
+        renderer.render_rgb_into(&mut rgb).unwrap();
+        let mut rgba = vec![0; renderer.rgba_len()];
+        renderer.render_rgba_into(&mut rgba).unwrap();
+
+        for (rgb, rgba) in rgb.chunks_exact(3).zip(rgba.chunks_exact(4)) {
+            assert_eq!(rgb, &rgba[..3]);
+            assert_eq!(rgba[3], 255);
+        }
+
+        let stride = renderer.rgba_row_len() + 7;
+        let mut strided = vec![0xa5; stride * 33];
+        renderer.render_rgba_strided(stride, &mut strided).unwrap();
+        for (row, (actual, expected)) in strided
+            .chunks_exact(stride)
+            .zip(rgba.chunks_exact(renderer.rgba_row_len()))
+            .enumerate()
+        {
+            assert_eq!(&actual[..expected.len()], expected);
+            assert!(actual[expected.len()..].iter().all(|&byte| byte == 0xa5));
+            let mut scanline = vec![0; expected.len()];
+            renderer.render_rgba_row(row, &mut scanline).unwrap();
+            assert_eq!(scanline, expected);
+        }
+
+        let stride = renderer.rgb_row_len() + 5;
+        let mut strided = vec![0xa5; stride * 32 + renderer.rgb_row_len()];
+        renderer.render_rgb_strided(stride, &mut strided).unwrap();
+        for (row, expected) in rgb.chunks_exact(renderer.rgb_row_len()).enumerate() {
+            let start = row * stride;
+            assert_eq!(&strided[start..start + expected.len()], expected);
+            if row < 32 {
+                assert_eq!(&strided[start + expected.len()..start + stride], &[0xa5; 5]);
+            }
+        }
+
+        let mut rejected = [0xa5; 132];
+        assert!(renderer.render_rgba_row(33, &mut rejected).is_err());
+        assert!(renderer.render_rgba_into(&mut rejected).is_err());
+        assert!(renderer.render_rgba_strided(131, &mut rejected).is_err());
+        assert!(renderer.render_rgba_strided(132, &mut rejected).is_err());
+        assert!(renderer.render_rgba_strided(usize::MAX, &mut rejected).is_err());
+        assert_eq!(rejected, [0xa5; 132]);
+    }
+}
