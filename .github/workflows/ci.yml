@@ -105,6 +105,8 @@ jobs:
         run: |
           cargo package --workspace --locked --all-features
           python3 scripts/check-packages.py
+      - name: Install the packaged CLI outside the workspace
+        run: bash scripts/check-installed-cli.sh
       - name: Enforce CLI dependency isolation
         run: |
           cargo tree -p identicons --locked --all-features --edges normal --prefix none > library-tree.txt
