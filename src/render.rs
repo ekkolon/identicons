@@ -228,9 +228,14 @@ impl fmt::Display for RenderError {
                 write!(f, "stride has {actual} bytes, requires at least {minimum}")
             }
             RenderErrorKind::BufferTooSmall { actual, minimum } => {
-                write!(f, "pixel buffer has {actual} bytes, requires at least {minimum}")
+                write!(
+                    f,
+                    "pixel buffer has {actual} bytes, requires at least {minimum}"
+                )
             }
-            RenderErrorKind::BufferSize => f.write_str("strided buffer size exceeds this platform's limit"),
+            RenderErrorKind::BufferSize => {
+                f.write_str("strided buffer size exceeds this platform's limit")
+            }
         }
     }
 }
@@ -417,7 +422,11 @@ impl<'a> Renderer<'a> {
 
         for row in 0..edge {
             let start = row * stride;
-            paint(self, self.row_bits(row), &mut output[start..start + row_len]);
+            paint(
+                self,
+                self.row_bits(row),
+                &mut output[start..start + row_len],
+            );
         }
         Ok(())
     }

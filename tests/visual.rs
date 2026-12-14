@@ -323,8 +323,7 @@ fn strided_and_rgba_rendering_preserve_pixels_and_padding() {
         let icon = VisualConfig::default()
             .with_profile(profile)
             .derive(b"test", b"rgba");
-        let renderer =
-            Renderer::new(&icon, Layout::for_profile(33, profile).unwrap()).unwrap();
+        let renderer = Renderer::new(&icon, Layout::for_profile(33, profile).unwrap()).unwrap();
         let mut rgb = vec![0; renderer.rgb_len()];
         renderer.render_rgb_into(&mut rgb).unwrap();
         let mut rgba = vec![0; renderer.rgba_len()];
@@ -366,7 +365,11 @@ fn strided_and_rgba_rendering_preserve_pixels_and_padding() {
         assert!(renderer.render_rgba_into(&mut rejected).is_err());
         assert!(renderer.render_rgba_strided(131, &mut rejected).is_err());
         assert!(renderer.render_rgba_strided(132, &mut rejected).is_err());
-        assert!(renderer.render_rgba_strided(usize::MAX, &mut rejected).is_err());
+        assert!(
+            renderer
+                .render_rgba_strided(usize::MAX, &mut rejected)
+                .is_err()
+        );
         assert_eq!(rejected, [0xa5; 132]);
     }
 }
