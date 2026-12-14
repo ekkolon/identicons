@@ -1,0 +1,31 @@
+name: performance qualification
+on:
+  workflow_dispatch:
+  push:
+    paths:
+      - 'benches/**'
+      - 'scripts/benchmark-report.py'
+      - '.github/workflows/performance.yml'
+
+permissions:
+  contents: read
+
+jobs:
+  benchmark:
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@9f698171ed81b15d1823a05fc7211befd50c8ae0
+        with: { persist-credentials: false }
+        env: { GIT_DEFAULT_HASH: sha256 }
+      - uses: dtolnay/rust-toolchain@d915a31d3cb64096b97269d1c7dd6373c82e7d31
+        with: { toolchain: stable }
+      - name: Install system measurement tools
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y --no-install-recommends time valgrind
+      - run: python3 scripts/benchmark-report.py --output target/benchmark-report --allocations
+      - name: Report timings and host information
+        run: |
+          cat target/benchmark-report/host.json
+          cat target/benchmark-report/operations.txt
