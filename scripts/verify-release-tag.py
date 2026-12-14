@@ -14,7 +14,9 @@ SIGNERS = frozenset({"6F08B912D5973F967BBB0DC7E631286005CE287B"})
 
 
 def verify(tag, key_file, root=ROOT, signers=SIGNERS):
-    check_version(root, tag)
+    version = check_version(root, tag)
+    if version.startswith("0.0.0-alpha."):
+        raise ValueError("CI-only package versions cannot be published")
     ref = "refs/tags/" + tag
     if git("cat-file", "-t", ref, root=root) != "tag":
         raise ValueError("release tag must be annotated")
