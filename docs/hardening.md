@@ -114,7 +114,7 @@ cargo tree --locked -p identicons-cli -e normal
 ```
 
 - The core depends directly on RustCrypto's `sha3`. Identity derivation,
-  grid generation and caller-owned RGB8 rendering need no heap allocation.
+  grid generation and caller-owned RGB8 or RGBA8 rendering need no heap allocation.
 - The `png` feature enables `std` and the PNG encoder. SVG formatting works
   without `std` or `alloc`.
 - Clap, `tempfile` and `same-file` belong to the CLI. The fuzz workspace

@@ -173,3 +173,33 @@ fn compression_policy_preserves_decoded_pixels() {
         assert_eq!(rgb, expected);
     }
 }
+
+#[test]
+fn readme_avatars_match_v1_default_pixels() {
+    for (seed, bytes) in [
+        (
+            b"alice".as_slice(),
+            include_bytes!("../docs/images/alice.png").as_slice(),
+        ),
+        (
+            b"bob".as_slice(),
+            include_bytes!("../docs/images/bob.png").as_slice(),
+        ),
+    ] {
+        let icon = Identicon::from_seed(seed);
+        let mut decoder = png::Decoder::new(std::io::Cursor::new(bytes));
+        decoder.set_transformations(png::Transformations::EXPAND);
+        let mut reader = decoder.read_info().unwrap();
+        let mut pixels = vec![0; reader.output_buffer_size().unwrap()];
+        let frame = reader.next_frame(&mut pixels).unwrap();
+        assert_eq!(
+            (frame.width as usize, frame.height as usize),
+            (IMAGE_SIZE, IMAGE_SIZE)
+        );
+        assert_eq!(frame.color_type, png::ColorType::Rgb);
+        assert_eq!(
+            &pixels[..frame.buffer_size()],
+            Renderer::with_default_layout(&icon).render_rgb().unwrap()
+        );
+    }
+}

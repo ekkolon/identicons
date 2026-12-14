@@ -78,10 +78,21 @@ fn rendering() {
         for edge in [32, 64, 128, 420] {
             let renderer = Renderer::new(&icon, Layout::new(edge, edge / 14).unwrap()).unwrap();
             let mut pixels = vec![0; renderer.rgb_len()];
+            let mut rgba = vec![0; renderer.rgba_len()];
+            let stride = renderer.rgb_row_len() + 16;
+            let mut strided = vec![0; stride * edge as usize];
             let mut svg = String::new();
             println!("Edge {edge} px");
             measure("RGB8 preallocated", 4_000, || {
                 renderer.render_rgb_into(black_box(&mut pixels)).unwrap();
+            });
+            measure("RGBA8 preallocated", 4_000, || {
+                renderer.render_rgba_into(black_box(&mut rgba)).unwrap();
+            });
+            measure("RGB8 strided", 4_000, || {
+                renderer
+                    .render_rgb_strided(stride, black_box(&mut strided))
+                    .unwrap();
             });
             measure("RGB8 allocating", 4_000, || {
                 black_box(&renderer).render_rgb().unwrap()
