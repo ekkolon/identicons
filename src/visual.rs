@@ -161,6 +161,7 @@ impl core::error::Error for PaletteError {}
 
 /// Visual settings applied to an identity without altering its digest.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
+#[non_exhaustive]
 pub struct VisualConfig<'a> {
     /// A named, versioned grid format.
     pub profile: VisualProfile,
@@ -180,7 +181,37 @@ impl Default for VisualConfig<'_> {
     }
 }
 
-impl VisualConfig<'_> {
+impl<'a> VisualConfig<'a> {
+    /// Select a profile, symmetry and validated palette.
+    #[must_use]
+    pub const fn new(profile: VisualProfile, symmetry: Symmetry, palette: Palette<'a>) -> Self {
+        Self {
+            profile,
+            symmetry,
+            palette,
+        }
+    }
+
+    /// Select a different visual profile.
+    #[must_use]
+    pub const fn with_profile(mut self, profile: VisualProfile) -> Self {
+        self.profile = profile;
+        self
+    }
+
+    /// Select a different symmetry.
+    #[must_use]
+    pub const fn with_symmetry(mut self, symmetry: Symmetry) -> Self {
+        self.symmetry = symmetry;
+        self
+    }
+
+    /// Select a different validated palette.
+    #[must_use]
+    pub const fn with_palette(self, palette: Palette<'a>) -> Self {
+        Self { palette, ..self }
+    }
+
     /// Derive an identity and its visual using this configuration.
     ///
     /// Pass an empty namespace to use the same identity domain as
@@ -217,6 +248,7 @@ impl VisualConfig<'_> {
 /// 512-bit digest limits the number of reachable outputs, even if a
 /// configuration can encode more bits.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
+#[non_exhaustive]
 pub struct VisualCapacity {
     /// Independent pattern bits before the single blank remapping.
     pub pattern_bits: usize,
@@ -324,6 +356,12 @@ impl Identicon {
     #[must_use]
     pub fn from_seed(seed: &[u8]) -> Self {
         Self::from_identity(IdentityDigest::from_seed(seed))
+    }
+
+    /// Derive a default avatar from exact namespace and seed bytes.
+    #[must_use]
+    pub fn in_namespace(namespace: &[u8], seed: &[u8]) -> Self {
+        Self::from_identity(IdentityDigest::in_namespace(namespace, seed))
     }
 
     /// Derive a default avatar from a decimal ID in the empty namespace.

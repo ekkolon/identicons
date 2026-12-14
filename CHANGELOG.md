@@ -30,6 +30,8 @@ Apache License, Version 2.0, at your option.
   identifies the digest format for storage.
 - Added `AvatarV1` (15 × 15) and `DenseV1` (27 × 27), three symmetry
   settings, light and dark themes, and validated custom palettes.
+- Added extensible visual and PNG configuration constructors, fluent visual
+  configuration methods, and `Identicon::in_namespace`.
 - Added `VisualConfig::derive` to generate an avatar directly from a
   namespace and seed with the selected visual settings.
 - Added `Layout::for_profile` for scaled margins and `Layout::validate_for`

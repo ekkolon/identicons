@@ -667,11 +667,24 @@ pub enum PngFormat {
 /// Options for streaming PNG encoding.
 #[cfg(feature = "png")]
 #[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
+#[non_exhaustive]
 pub struct PngOptions {
     /// Colour type and bit depth.
     pub format: PngFormat,
     /// CPU time and encoded-size tradeoff.
     pub compression: PngCompression,
+}
+
+#[cfg(feature = "png")]
+impl PngOptions {
+    /// Select the pixel format and compression strategy.
+    #[must_use]
+    pub const fn new(format: PngFormat, compression: PngCompression) -> Self {
+        Self {
+            format,
+            compression,
+        }
+    }
 }
 
 /// Compression strategy for a lossless identicon PNG.

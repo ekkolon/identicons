@@ -130,11 +130,7 @@ fn indexed_png_preserves_pixels_at_byte_and_cell_boundaries() {
         (VisualProfile::DenseV1, 63),
         (VisualProfile::DenseV1, 420),
     ] {
-        let icon = VisualConfig {
-            profile,
-            symmetry: Symmetry::None,
-            palette: Palette::DARK,
-        }
+        let icon = VisualConfig::new(profile, Symmetry::None, Palette::DARK)
         .derive(b"example.test", b"packed pixels");
         let renderer = Renderer::new(&icon, Layout::for_profile(edge, profile).unwrap()).unwrap();
         let indexed = renderer.to_png(PngFormat::Indexed1).unwrap();
@@ -163,10 +159,7 @@ fn compression_policy_preserves_decoded_pixels() {
     let renderer = Renderer::with_default_layout(&icon);
     let expected = renderer.render_rgb().unwrap();
     for format in [PngFormat::Rgb8, PngFormat::Indexed1] {
-        let options = PngOptions {
-            format,
-            compression: PngCompression::Compact,
-        };
+        let options = PngOptions::new(format, PngCompression::Compact);
         let mut bytes = Vec::new();
         renderer
             .write_png_with_options(&mut bytes, options)
