@@ -24,12 +24,14 @@ python3 scripts/generate-vectors.py --check
 The [CI workflow](../.github/workflows/ci.yml) runs debug and release
 tests on stable Rust on Linux, macOS and Windows. It also tests Rust
 1.85.0 on Linux. On that toolchain it tests the library without default
-features and checks `alloc`, `std`, `png`, `svg` and `alloc,svg` separately.
+features and tests all seven nonempty effective feature combinations.
+The downstream job also tests fresh consumers of the packaged library on
+Rust 1.85 and stable, without using the workspace lockfile.
 CI treats rustdoc warnings as errors.
 
 | Change | Additional checks |
 | --- | --- |
-| Identity framing, decimal conversion or grid arithmetic | Run the [Lean checks and CLI comparison](../verification/README.md). |
+| Identity framing, decimal conversion or grid arithmetic | Run the [Lean checks and CLI comparison](https://github.com/ekkolon/identicons/blob/main/verification/README.md). |
 | Palette or pattern generation | Run the [distribution and colour checks](#distribution-and-colour). Inspect both themes at native size. |
 | Layout, RGB, PNG or SVG | Compare decoded pixels with the reference vectors. Run the [rendering benchmarks](#benchmarks). |
 | CLI input or file handling | Check stream lengths, input aliases, output failures and the [documented examples](../cli/README.md). |

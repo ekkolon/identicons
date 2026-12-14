@@ -124,8 +124,8 @@ Shell history and process listings can expose command-line arguments.
 A public avatar or digest also lets someone test guesses for the seed.
 Use opaque identifiers and never rely on an image to authenticate a user.
 
-See the [Rust library](https://crates.io/crates/identicons), [V1 format](../docs/formats.md)
-and [security policy](../SECURITY.md).
+See the [Rust library](https://crates.io/crates/identicons), [V1 format](https://github.com/ekkolon/identicons/blob/main/docs/formats.md)
+and [security policy](https://github.com/ekkolon/identicons/blob/main/SECURITY.md).
 
 ## License
 
