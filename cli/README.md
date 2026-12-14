@@ -130,7 +130,9 @@ The JSON object contains `schema_version` (currently `1`),
 `background` (RGB hex strings with a `#` prefix), `edge` (pixels), and
 `grid` (an array of rows using `#` and `.`). It has the same output-file
 rules as `--info`. Consumers should check the schema version and tolerate
-additional fields.
+additional fields. When a named image is requested, metadata is emitted only
+after the image has been successfully written. A subsequent stdout failure
+can still leave the completed image on disk.
 
 | Exit status | Meaning |
 | ---: | --- |

@@ -128,27 +128,27 @@ fn run(args: &Args, icon: &Identicon, renderer: &Renderer<'_>) -> Result<(), Str
                 .map_err(|err| format!("{}: {err}", output.display()))?;
         }
     }
+    if let Some(path) = path.as_deref() {
+        let compression = args.options.compression.unwrap_or_default();
+        if path.as_os_str() == "-" {
+            let stdout = io::stdout();
+            if format.png().is_some() && stdout.is_terminal() {
+                return Err("refusing to write a PNG to a terminal; redirect or use -o <FILE>".into());
+            }
+            return write_image(renderer, format, compression, BufWriter::new(stdout.lock()));
+        }
+
+        output::write_file(path, args.in_place, args.force, |file| {
+            write_image(renderer, format, compression, BufWriter::new(file))
+        })
+        .map_err(|err| format!("{}: {err}", path.display()))?;
+    }
+    // Do not emit successful metadata for a failed image publication.
     if let Some(metadata) = args.metadata {
         write_metadata(io::stdout().lock(), icon, renderer, metadata)
             .map_err(|err| err.to_string())?;
     }
-
-    let Some(path) = path.as_deref() else {
-        return Ok(());
-    };
-    let compression = args.options.compression.unwrap_or_default();
-    if path.as_os_str() == "-" {
-        let stdout = io::stdout();
-        if format.png().is_some() && stdout.is_terminal() {
-            return Err("refusing to write a PNG to a terminal; redirect or use -o <FILE>".into());
-        }
-        return write_image(renderer, format, compression, BufWriter::new(stdout.lock()));
-    }
-
-    output::write_file(path, args.in_place, args.force, |file| {
-        write_image(renderer, format, compression, BufWriter::new(file))
-    })
-    .map_err(|err| format!("{}: {err}", path.display()))
+    Ok(())
 }
 
 fn fail(code: u8, msg: &str) -> ExitCode {

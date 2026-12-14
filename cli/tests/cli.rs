@@ -592,3 +592,20 @@ fn json_metadata_has_a_versioned_schema_and_no_implicit_output() {
         assert_eq!(result.stdout, [] as [u8; 0]);
     }
 }
+
+#[test]
+fn metadata_is_not_emitted_when_image_publication_fails() {
+    let dir = tempfile::tempdir().unwrap();
+    let path = dir.path().join("existing.png");
+    std::fs::write(&path, b"preserve").unwrap();
+    for metadata in ["--info", "--info-json"] {
+        let result = bin()
+            .args(["--seed", "alice", metadata, "-o"])
+            .arg(&path)
+            .output()
+            .unwrap();
+        assert_eq!(result.status.code(), Some(1));
+        assert_eq!(result.stdout, [] as [u8; 0]);
+        assert_eq!(std::fs::read(&path).unwrap(), b"preserve");
+    }
+}
