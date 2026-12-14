@@ -49,7 +49,7 @@ digest. If a seed combines several fields, encode their boundaries
 unambiguously before passing it to the library.
 
 The CLI can expose arguments through shell history and process listings.
-`--info` prints the full digest, so consider what your logs retain.
+`--info` and `--info-json` print the full digest, so consider what your logs retain.
 
 ## Limits for applications
 

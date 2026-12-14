@@ -56,6 +56,7 @@ pub(super) struct Args {
     pub(super) source: Source,
     pub(super) output: Option<PathBuf>,
     pub(super) info: bool,
+    pub(super) info_json: bool,
     pub(super) in_place: bool,
     pub(super) force: bool,
     pub(super) options: Options,
@@ -168,6 +169,10 @@ struct Cli {
     /// Print identity, colour and grid; write an image only with -o.
     #[arg(long)]
     info: bool,
+
+    /// Print versioned JSON metadata; write an image only with -o.
+    #[arg(long, conflicts_with = "info")]
+    info_json: bool,
 }
 
 pub(super) fn parse(args: impl Iterator<Item = OsString>) -> Result<Args, clap::Error> {
@@ -187,19 +192,21 @@ pub(super) fn parse(args: impl Iterator<Item = OsString>) -> Result<Args, clap::
         .output
         .as_deref()
         .is_some_and(|path| path.as_os_str() == "-");
-    if cli.in_place && (stdout || (cli.info && cli.output.is_none())) {
+    let info = cli.info || cli.info_json;
+    if cli.in_place && (stdout || (info && cli.output.is_none())) {
         return Err(conflict("--in-place requires a file output"));
     }
-    if cli.force && (stdout || (cli.info && cli.output.is_none())) {
+    if cli.force && (stdout || (info && cli.output.is_none())) {
         return Err(conflict("--force requires a file output"));
     }
-    if cli.info && stdout {
-        return Err(conflict("--info and '-o -' both want stdout"));
+    if info && stdout {
+        return Err(conflict("metadata output and '-o -' both want stdout"));
     }
     Ok(Args {
         source,
         output: cli.output,
-        info: cli.info,
+        info,
+        info_json: cli.info_json,
         in_place: cli.in_place,
         force: cli.force,
         options: Options {
