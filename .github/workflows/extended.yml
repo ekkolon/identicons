@@ -4,6 +4,7 @@ on:
   push:
     paths:
       - 'fuzz/**'
+      - 'scripts/review-visual.py'
       - '.github/workflows/extended.yml'
   schedule:
     - cron: "31 3 * * 1"
@@ -21,6 +22,17 @@ jobs:
       - uses: dtolnay/rust-toolchain@d915a31d3cb64096b97269d1c7dd6373c82e7d31
         with: { toolchain: stable }
       - run: cargo test -p identicons --release --locked --test distribution -- --ignored --nocapture
+
+  visual:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@9f698171ed81b15d1823a05fc7211befd50c8ae0
+        with: { persist-credentials: false }
+        env: { GIT_DEFAULT_HASH: sha256 }
+      - uses: dtolnay/rust-toolchain@d915a31d3cb64096b97269d1c7dd6373c82e7d31
+        with: { toolchain: stable }
+      - run: cargo build --release --locked -p identicons-cli
+      - run: python3 scripts/review-visual.py target/release/identicon
 
   miri:
     runs-on: ubuntu-latest
