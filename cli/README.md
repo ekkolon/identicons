@@ -74,6 +74,13 @@ identicon --seed alice --profile dense --theme dark --size 128 -o dense.png
 The grid must fit inside the margins. For example, a 32-pixel image with
 the dense profile allows at most two pixels of margin on each side.
 
+At small image sizes, integer cell widths can leave a wider border than
+requested. For a 32-pixel avatar with larger cells, set a one-pixel margin:
+
+```sh
+identicon --seed alice --size 32 --margin 1 -o small-avatar.png
+```
+
 A custom palette takes 1, 2, 4, 8, 16, 32 or 64 distinct foreground
 colours. Every entry needs at least 3:1 contrast against the background.
 Use `RRGGBB` or `#RRGGBB` and quote the leading `#` in a shell.

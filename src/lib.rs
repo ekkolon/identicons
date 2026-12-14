@@ -60,6 +60,8 @@
 //! strided buffers. One-bit indexed buffers store background as zero and
 //! foreground as one, with the most significant bit first. Use [`Pattern::rows`] or [`Pattern::cells`] to implement
 //! custom drawing. A layout must preserve at least one pixel per cell.
+//! For a 32-pixel AvatarV1 image, [`Layout::new(32, 1)`](Layout::new) fits
+//! two-pixel cells; the default proportional margin fits one-pixel cells.
 //!
 //! # Cargo features
 //!

@@ -185,6 +185,14 @@ clipping. The report includes duplicate shape pairs, empty shapes and nearest
 neighbour distance quantiles. It does not model colour, antialiasing, device
 rendering or human recognition. Native dense layouts below 27 pixels are
 excluded because they cannot preserve every cell.
+
+The first run found no duplicate or empty shapes across its 44 scenarios.
+The 32-pixel native AvatarV1 layout nevertheless uses only a 15 × 15 pixel
+cell area with the default scaled minimum margin of two pixels. Reducing
+the minimum margin to one pixel makes room for 2 × 2 pixel cells and a
+30 × 30 pixel cell area. Choose the smaller margin explicitly when a
+large visual footprint matters more than a proportional border. This
+preserves the V1 default layout and does not change the pattern or palette.
 Use the [collision model](formats.md#collision-model) for exact-match
 probabilities under its stated assumptions.
 
