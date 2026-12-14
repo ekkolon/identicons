@@ -1,0 +1,5 @@
+# Keep prose readable without forcing line breaks in links, tables and commands.
+default: true
+MD013: false
+MD060:
+  style: compact

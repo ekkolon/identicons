@@ -89,6 +89,13 @@ jobs:
       - run: python3 scripts/generate-palette.py --check
       - run: python3 scripts/generate-vectors.py --check
       - run: python3 scripts/check-docs.py
+      - uses: DavidAnson/markdownlint-cli2-action@992badcdf24e3b8eb7e87ff9287fe931bcb00c6e # v20
+        with:
+          globs: |
+            *.md
+            cli/*.md
+            docs/**/*.md
+            verification/*.md
       - run: cargo fmt --all --check
       - run: cargo fmt --manifest-path fuzz/Cargo.toml --all --check
       - run: cargo clippy --workspace --all-targets --all-features --locked -- -D warnings
