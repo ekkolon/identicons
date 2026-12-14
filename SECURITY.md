@@ -7,6 +7,13 @@ the crate or commit version, enabled features, target platform, input
 conditions and impact. Keep real identifiers, keys and credentials out
 of the report. Coordinate public disclosure with the maintainer.
 
+## Supported versions
+
+During pre-1.0 development, report issues against the development branch
+or the latest published release of each package. Reports about older
+versions are welcome. Include the package name, since the library and CLI
+ship separately.
+
 ## Identity and display
 
 The full, versioned SHA3-512 digest is a deterministic fingerprint of exact

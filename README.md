@@ -70,6 +70,10 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
   RGB8 pixels are tightly packed in row-major order. Use `Renderer::rgb_len`
   or `Renderer::rgb_row_len` to size a buffer for the full image or one row.
 
+Use `kind()` on palette, layout, render and PNG errors to handle failures
+programmatically. For example, `RenderErrorKind::Buffer` reports both the
+supplied and required lengths in bytes.
+
 ## Identity digests
 
 Use `IdentityDigest` when you need the full 64-byte fingerprint independently
@@ -84,8 +88,16 @@ let bytes = digest.as_bytes();
 assert_eq!(bytes.len(), 64);
 ```
 
+Store `IdentityDigest::FORMAT` alongside the digest when multiple formats
+share storage. The 64 bytes alone carry no version tag.
+
+`IdentityDigest::from_user_id(namespace, 42)` hashes the bytes `b"42"`.
+If numeric IDs and usernames are separate in your application, give them
+different namespaces, such as `b"app.users.id"` and `b"app.users.name"`.
+
 For inputs with a known byte length, `IdentityHasher` supports incremental
-hashing without buffering the entire input.
+hashing. An oversized chunk leaves the state unchanged. Finalization
+requires exactly the declared number of bytes.
 
 ## Cargo features
 
@@ -121,7 +133,8 @@ See the [CLI documentation](https://github.com/ekkolon/identicons/tree/main/cli)
 ## Compatibility and security
 
 The [V1 format specification](docs/formats.md) defines the identity framing
-and visual mapping. Identical seed, namespace, visual settings and layout
+and visual mapping. The [conformance vectors](tests/conformance-v1.json)
+include inputs, colours, grids and RGB8 checksums. Identical seed, namespace, visual settings and layout
 produce identical pixels. PNG encoder versions and compression settings may
 change the encoded file bytes without changing those pixels.
 

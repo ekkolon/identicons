@@ -35,8 +35,14 @@ Supply exactly one input source:
 | Bytes from a regular file | `identicon --seed-file image.dat` |
 
 File inputs are hashed incrementally. Numeric IDs are converted to canonical
-decimal text. Use `--namespace` to distinguish identifiers from different
-applications or purposes.
+decimal text. In a shared namespace, `identicon 42` and
+`identicon --seed 42` produce the same image. Use distinct namespaces
+when IDs and usernames belong to different systems.
+
+```sh
+identicon 42 --namespace app.users.id -o user.png
+identicon --seed 42 --namespace app.users.name -o name.png
+```
 
 Without `-o`, the output is named `<ID>.png` for numeric IDs or `identicon.png`
 for text and file inputs. SVG output uses the `.svg` extension instead.
