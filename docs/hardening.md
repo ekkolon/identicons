@@ -238,6 +238,21 @@ Valgrind allocation counts include runtime and argument parsing overhead.
 Compare identical operations on the same host and toolchain. Do not treat
 shared-runner timing differences as definitive regressions.
 
+For a controlled regression comparison, collect both reports on the same
+physical machine with an explicit, non-sensitive machine label. Keep CPU
+affinity, toolchain, build flags, power settings and background load stable.
+
+```sh
+python3 scripts/benchmark-report.py --output /tmp/identicons-candidate --machine-id lab-host
+python3 scripts/compare-benchmarks.py /tmp/identicons-baseline /tmp/identicons-candidate
+```
+
+The comparison rejects mismatched recorded environments and missing baseline
+operations. An optional `--max-regression-percent` fails the comparison if
+any median exceeds the selected tolerance. It cannot verify that the label
+identifies the same physical host or eliminate measurement noise. Repeat
+unexpected results before treating them as regressions.
+
 Append `-- --render-only` to skip hash comparisons or
 `-- --compression-only` to measure only PNG compression. The
 [benchmark](../benches/operations.rs) warms up each operation 100 times

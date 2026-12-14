@@ -73,12 +73,23 @@ def main():
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--output", type=Path, required=True)
     parser.add_argument("--allocations", action="store_true")
+    parser.add_argument("--machine-id", help="Non-sensitive label for a dedicated benchmark host")
     args = parser.parse_args()
+    if capture("git", "status", "--porcelain", "--untracked-files=no"):
+        parser.error("benchmark reports require a clean tracked working tree")
     args.output.mkdir(parents=True, exist_ok=True)
     os.environ["LC_ALL"] = "C"
     executable = build_probe()
     host = {
+        "schema_version": 1,
         "commit": capture("git", "rev-parse", "HEAD"),
+        "machine_id": args.machine_id,
+        "affinity": sorted(os.sched_getaffinity(0)),
+        "build_environment": {
+            key: value for key, value in sorted(os.environ.items())
+            if key in ("RUSTFLAGS", "CARGO_ENCODED_RUSTFLAGS", "CARGO_BUILD_TARGET")
+            or key.startswith("CARGO_PROFILE_BENCH_")
+        },
         "rustc": capture("rustc", "-Vv"),
         "cargo": capture("cargo", "-V"),
         "system": platform.platform(),
