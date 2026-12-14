@@ -104,6 +104,8 @@ path changes. Direct writes with `--in-place` bypass staging.
 ## Dependencies and portability
 
 The library and CLI use Rust 2024 and declare Rust 1.85 as the minimum.
+Raising this minimum requires an explicit changelog entry and a minor
+release (or a major release after 1.0 if the compatibility policy changes).
 The library has no default features. Check the normal dependency graph
 separately because building the workspace also enables the CLI's image
 features.
@@ -250,12 +252,21 @@ packages together.
 
 ```sh
 cargo package --workspace --locked --all-features
+python3 scripts/check-packages.py
+bash scripts/check-consumer.sh
 cargo publish --workspace --locked --dry-run
 ```
 
 Cargo uses a temporary registry to check both package archives together.
 Verify that each archive contains `LICENSE-MIT` and `LICENSE-APACHE` and
 that its manifest declares `MIT OR Apache-2.0`.
+
+The manual release qualification workflow runs these package checks without
+publishing. It requires Python 3.11 or later and Rust 1.85 and stable installed.
+For a joint release, both package versions and the changelog must agree.
+Record the successful CI and extended qualification runs for the exact release
+commit, and configure a protected publication environment and crates.io
+Trusted Publishing before enabling automated publication.
 
 When releasing both packages, publish `identicons` first. Wait until the
 new version appears on crates.io before publishing `identicons-cli`.

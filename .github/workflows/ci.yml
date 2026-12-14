@@ -93,8 +93,10 @@ jobs:
       - run: cargo clippy --workspace --all-targets --all-features --locked -- -D warnings
       - run: cargo doc --workspace --all-features --no-deps --locked
         env: { RUSTDOCFLAGS: "-D warnings" }
-      - name: Verify the CLI against the packaged library
-        run: cargo package --workspace --locked --all-features
+      - name: Verify both packages and inspect their archives
+        run: |
+          cargo package --workspace --locked --all-features
+          python3 scripts/check-packages.py
       - name: Enforce CLI dependency isolation
         run: |
           cargo tree -p identicons --locked --all-features --edges normal --prefix none > library-tree.txt

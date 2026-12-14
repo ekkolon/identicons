@@ -48,3 +48,22 @@ jobs:
             cargo fuzz run "$target" -- -max_total_time=90 -max_len=4096 || exit
           done
       - run: git diff --exit-code -- fuzz/Cargo.lock
+
+  dependencies:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@9f698171ed81b15d1823a05fc7211befd50c8ae0 # v6.0.3
+        with: { persist-credentials: false }
+        env: { GIT_DEFAULT_HASH: sha256 }
+      - uses: dtolnay/rust-toolchain@d915a31d3cb64096b97269d1c7dd6373c82e7d31
+        with: { toolchain: stable }
+      - name: Install checked cargo-deny release
+        run: |
+          archive=cargo-deny-0.22.3-x86_64-unknown-linux-musl.tar.gz
+          curl --fail --silent --show-error --location --retry 3 --output "$archive" "https://github.com/EmbarkStudios/cargo-deny/releases/download/0.22.3/$archive"
+          echo "f035cdae94653ba549241b4ef9e442b35649e9f7f5c1ee462381571763a9ff8c  $archive" | sha256sum --check
+          mkdir -p "$RUNNER_TEMP/cargo-deny"
+          tar --extract --gzip --file "$archive" --directory "$RUNNER_TEMP/cargo-deny" --strip-components=1
+          echo "$RUNNER_TEMP/cargo-deny" >> "$GITHUB_PATH"
+      - run: cargo deny --workspace --locked check
+      - run: cargo deny --locked --manifest-path fuzz/Cargo.toml --config deny.toml check
