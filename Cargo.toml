@@ -43,6 +43,11 @@ name = "operations"
 harness = false
 required-features = ["png", "svg"]
 
+[[bench]]
+name = "resources"
+harness = false
+required-features = ["png", "svg"]
+
 [profile.release]
 lto = "fat"
 codegen-units = 1

@@ -204,6 +204,19 @@ recognition study has been conducted.
 cargo bench -p identicons --locked --features png,svg --bench operations
 ```
 
+For a host-qualified report with isolated process RSS and allocation counts
+on Linux, install GNU time and Valgrind, then run:
+
+```sh
+python3 scripts/benchmark-report.py --output target/benchmark-report --allocations
+```
+
+The performance workflow runs this command on benchmark changes and manual
+dispatch. Reports identify the commit, toolchain and host; process RSS and
+Valgrind allocation counts include runtime and argument parsing overhead.
+Compare identical operations on the same host and toolchain. Do not treat
+shared-runner timing differences as definitive regressions.
+
 Append `-- --render-only` to skip hash comparisons or
 `-- --compression-only` to measure only PNG compression. The
 [benchmark](../benches/operations.rs) warms up each operation 100 times
