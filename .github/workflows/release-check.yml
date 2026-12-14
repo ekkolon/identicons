@@ -19,4 +19,5 @@ jobs:
       - run: cargo package --workspace --locked --all-features
       - run: python3 scripts/check-packages.py
       - run: bash scripts/check-consumer.sh
+      - run: bash scripts/check-installed-cli.sh
       - run: cargo publish --workspace --locked --dry-run

@@ -294,6 +294,7 @@ packages together.
 cargo package --workspace --locked --all-features
 python3 scripts/check-packages.py
 bash scripts/check-consumer.sh
+bash scripts/check-installed-cli.sh
 cargo publish --workspace --locked --dry-run
 ```
 
@@ -311,5 +312,17 @@ Trusted Publishing before enabling automated publication.
 
 When releasing both packages, publish `identicons` first. Wait until the
 new version appears on crates.io before publishing `identicons-cli`.
-Check that the CLI resolves the intended library version and installs
-the `identicon` executable.
+The package installation check installs the CLI from its archive and patches
+only the library dependency to the extracted library archive. It cannot test
+the registry lockfile before publication.
+
+After both versions are available, run the read-only published package
+qualification workflow from the released commit, or run:
+
+```sh
+bash scripts/check-registry.sh
+```
+
+This installs the exact CLI version with its lockfile on Rust 1.85 and stable,
+builds fresh registry consumers, and checks the published digest and CLI
+behavior. It does not publish or modify either crate.
