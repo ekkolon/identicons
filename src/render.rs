@@ -64,6 +64,26 @@ impl Layout {
         )
     }
 
+    /// Check that the selected profile fits before deriving an identity.
+    ///
+    /// # Errors
+    ///
+    /// Returns [`LayoutErrorKind::Grid`] if a cell would occupy less than one pixel.
+    pub fn validate_for(self, profile: VisualProfile) -> Result<(), LayoutError> {
+        self.drawing_width(profile.grid()).map(|_| ())
+    }
+
+    fn drawing_width(self, required: usize) -> Result<usize, LayoutError> {
+        let available = self.edge - self.margin * 2;
+        if (available as usize) < required {
+            return Err(LayoutError(LayoutErrorKind::Grid {
+                available,
+                required,
+            }));
+        }
+        Ok(available as usize)
+    }
+
     /// The full image edge length in pixels.
     #[must_use]
     pub const fn edge(self) -> u32 {
@@ -213,15 +233,8 @@ impl<'a> Renderer<'a> {
     ///
     /// Returns an error if a cell would occupy less than one pixel.
     pub fn new(icon: &'a Identicon, layout: Layout) -> Result<Self, LayoutError> {
-        let grid = icon.pattern().grid();
-        let available = layout.edge - layout.margin * 2;
-        if (available as usize) < grid {
-            return Err(LayoutError(LayoutErrorKind::Grid {
-                available,
-                required: grid,
-            }));
-        }
-        Ok(Self::resolve(icon, layout.edge, available as usize))
+        let available = layout.drawing_width(icon.pattern().grid())?;
+        Ok(Self::resolve(icon, layout.edge, available))
     }
 
     /// Resolve the default size of 420 pixels with a minimum 30-pixel margin.

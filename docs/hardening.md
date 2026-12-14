@@ -38,8 +38,8 @@ The native x86_64 core has eight direct and transitive dependency packages.
 Other targets can add platform-specific CPU feature detection. The
 core has no host tools or allocation feature in its dependency graph.
 The library all-features and workspace development graphs add the following groups.
-The CLI is a separate `identicons-cli` package with Clap and tempfile;
-these are not part of the library dependency graph.
+The CLI is a separate `identicons-cli` package with Clap, tempfile and
+same-file for input/output alias checks. These are not part of the library dependency graph.
 
 | Group | Reviewed packages and role |
 | --- | --- |

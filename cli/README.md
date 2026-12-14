@@ -86,9 +86,13 @@ identicon --seed alice --info
 Use `-o FILE` to choose a destination. Named files are staged beside the
 destination and published only after encoding succeeds. Use `--in-place` only
 when direct output is intended, such as writing through a symlink.
+Direct writes can leave a partial image if encoding fails. With
+`--seed-file`, choose a different destination, including when using the
+default filename. The CLI checks existing regular files for aliases
+before writing. Keep the paths stable while the command runs.
 
 `--info` writes no image unless a named output is also supplied. It cannot be
-combined with `-o -`. PNG output to an interactive terminal is refused;
+combined with `-o -`. Using `--in-place` with `--info` requires a named output. PNG output to an interactive terminal is refused;
 redirect it or write to a file.
 
 Exit codes: `0` success, `1` runtime or I/O error, `2` invalid usage.

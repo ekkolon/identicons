@@ -176,7 +176,7 @@ pub(super) fn parse(args: impl Iterator<Item = OsString>) -> Result<Args, clap::
         .output
         .as_deref()
         .is_some_and(|path| path.as_os_str() == "-");
-    if cli.in_place && stdout {
+    if cli.in_place && (stdout || (cli.info && cli.output.is_none())) {
         return Err(conflict("--in-place requires a file output"));
     }
     if cli.info && stdout {

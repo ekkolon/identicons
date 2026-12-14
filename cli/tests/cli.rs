@@ -1,7 +1,6 @@
 //! End-to-end tests of the compiled binary.
 
 use std::io::Read;
-use std::path::PathBuf;
 use std::process::{Command, Stdio};
 
 use identicons::Identicon;
@@ -10,26 +9,24 @@ fn bin() -> Command {
     Command::new(env!("CARGO_BIN_EXE_identicon"))
 }
 
-fn scratch(name: &str) -> PathBuf {
-    let dir = std::env::temp_dir().join(format!("identicon-test-{}", std::process::id()));
-    std::fs::create_dir_all(&dir).unwrap();
-    dir.join(name)
-}
-
 #[test]
 fn writes_default_named_file_in_cwd() {
-    let dir = scratch("cwd");
-    std::fs::create_dir_all(&dir).unwrap();
-    let st = bin().arg("583231").current_dir(&dir).status().unwrap();
+    let dir = tempfile::tempdir().unwrap();
+    let st = bin()
+        .arg("583231")
+        .current_dir(dir.path())
+        .status()
+        .unwrap();
     assert!(st.success());
-    let got = std::fs::read(dir.join("583231.png")).unwrap();
+    let got = std::fs::read(dir.path().join("583231.png")).unwrap();
     assert_eq!(got, Identicon::from_user_id(583_231).to_png().unwrap());
 }
 
 #[test]
 fn output_flag_forms_agree() {
-    let a = scratch("a.png");
-    let b = scratch("b.png");
+    let dir = tempfile::tempdir().unwrap();
+    let a = dir.path().join("a.png");
+    let b = dir.path().join("b.png");
     assert!(bin().args(["1", "-o"]).arg(&a).status().unwrap().success());
     assert!(
         bin()
@@ -62,11 +59,10 @@ fn stdout_streams_the_library_png() {
 
 #[test]
 fn info_prints_digest_colour_grid_and_writes_nothing() {
-    let dir = scratch("info");
-    std::fs::create_dir_all(&dir).unwrap();
+    let dir = tempfile::tempdir().unwrap();
     let out = bin()
         .args(["583231", "--info"])
-        .current_dir(&dir)
+        .current_dir(dir.path())
         .output()
         .unwrap();
     assert!(out.status.success());
@@ -80,12 +76,13 @@ fn info_prints_digest_colour_grid_and_writes_nothing() {
             icon.grid_ascii()
         )
     );
-    assert!(!dir.join("583231.png").exists());
+    assert!(!dir.path().join("583231.png").exists());
 }
 
 #[test]
 fn seed_mode_matches_library() {
-    let out = scratch("seed.png");
+    let dir = tempfile::tempdir().unwrap();
+    let out = dir.path().join("seed.png");
     assert!(
         bin()
             .args(["--seed", "héllo", "-o"])
@@ -169,8 +166,9 @@ fn rejects_duplicate_flags_and_unexpected_inline_values() {
 #[test]
 fn handles_non_utf8_paths_and_rejects_non_utf8_seeds() {
     use std::{ffi::OsString, os::unix::ffi::OsStringExt};
+    let dir = tempfile::tempdir().unwrap();
     let filename = OsString::from_vec(b"invalid-\xff.png".to_vec());
-    let file = scratch("binary-path").with_file_name(&filename);
+    let file = dir.path().join(&filename);
     // POSIX arguments can carry arbitrary bytes, but some filesystems
     // (including APFS) reject non-UTF-8 names before any bytes are written.
     let path_supported = std::fs::File::create(&file).is_ok();
@@ -257,7 +255,8 @@ fn indexed_png_can_be_written_to_stdout() {
 
 #[test]
 fn invalid_options_leave_existing_output_untouched() {
-    let path = scratch("unchanged.png");
+    let dir = tempfile::tempdir().unwrap();
+    let path = dir.path().join("unchanged.png");
     std::fs::write(&path, b"prior file").unwrap();
     for options in [
         &["--profile", "dense", "--size", "16"][..],
@@ -281,7 +280,8 @@ fn invalid_options_leave_existing_output_untouched() {
 
 #[test]
 fn seed_file_hashes_exact_binary_contents_with_namespace() {
-    let path = scratch("binary-seed");
+    let dir = tempfile::tempdir().unwrap();
+    let path = dir.path().join("binary-seed");
     let seed: Vec<_> = (0..=u8::MAX).cycle().take(20_001).collect();
     std::fs::write(&path, &seed).unwrap();
     let output = bin()
@@ -330,9 +330,10 @@ fn compact_png_is_available_from_cli() {
 #[test]
 fn direct_output_is_explicit_for_symlinks() {
     use std::os::unix::fs::symlink;
+    let dir = tempfile::tempdir().unwrap();
 
-    let target = scratch("symlink-target.png");
-    let alias = scratch("symlink-alias.png");
+    let target = dir.path().join("symlink-target.png");
+    let alias = dir.path().join("symlink-alias.png");
     std::fs::write(&target, b"old image").unwrap();
     symlink(&target, &alias).unwrap();
 
@@ -372,6 +373,7 @@ fn source_conflicts_and_stdout_conflicts_are_usage_errors() {
         &["--seed", "alice", "--seed-file", "seed.dat"][..],
         &["1", "--seed-file", "seed.dat"],
         &["1", "--in-place", "-o", "-"],
+        &["1", "--info", "--in-place"],
         &["1", "--info", "--info"],
     ] {
         let output = bin().args(args).output().unwrap();
@@ -397,5 +399,54 @@ fn namespaced_numeric_ids_match_canonical_text() {
         assert_eq!(numeric, info(&["--seed", &decimal]));
         let digest = identicons::IdentityDigest::from_user_id(b"org.users", id);
         assert!(numeric.starts_with(format!("sha3-512 {digest}\n").as_bytes()));
+    }
+}
+
+#[test]
+fn invalid_grid_is_reported_before_reading_input() {
+    let dir = tempfile::tempdir().unwrap();
+    let result = bin()
+        .current_dir(dir.path())
+        .args([
+            "--seed-file",
+            "missing",
+            "--profile",
+            "dense",
+            "--size",
+            "32",
+            "--margin",
+            "4",
+        ])
+        .output()
+        .unwrap();
+    assert_eq!(result.status.code(), Some(2));
+    assert!(result.stdout.is_empty());
+    assert!(String::from_utf8_lossy(&result.stderr).contains("27 px"));
+}
+
+#[test]
+fn seed_files_are_never_image_destinations() {
+    let dir = tempfile::tempdir().unwrap();
+    let input = dir.path().join("identicon.png");
+    let alias = dir.path().join("alias.png");
+    std::fs::write(&input, b"source data").unwrap();
+    std::fs::hard_link(&input, &alias).unwrap();
+    for options in [
+        &[][..],
+        &["-o", "./identicon.png"],
+        &["--in-place", "-o", "alias.png"],
+        &["--info", "-o", "alias.png"],
+    ] {
+        let result = bin()
+            .current_dir(dir.path())
+            .args(["--seed-file", "identicon.png"])
+            .args(options)
+            .output()
+            .unwrap();
+        assert_eq!(result.status.code(), Some(1), "{options:?}");
+        assert!(result.stdout.is_empty());
+        assert!(String::from_utf8_lossy(&result.stderr).contains("seed file"));
+        assert_eq!(std::fs::read(&input).unwrap(), b"source data");
+        assert_eq!(std::fs::read(&alias).unwrap(), b"source data");
     }
 }

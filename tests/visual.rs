@@ -288,3 +288,26 @@ fn validation_errors_retain_actionable_details() {
         }
     );
 }
+
+#[test]
+fn layout_preflight_and_renderer_agree_across_all_supported_edges() {
+    for profile in [VisualProfile::AvatarV1, VisualProfile::DenseV1] {
+        let icon = VisualConfig {
+            profile,
+            ..VisualConfig::default()
+        }
+        .derive(b"", b"layout");
+        let grid = u32::try_from(profile.grid()).unwrap();
+        for edge in 1..=Layout::MAX_EDGE {
+            let last = edge.saturating_sub(grid) / 2;
+            for margin in [0, last, last + 1, (edge - 1) / 2] {
+                let Ok(layout) = Layout::new(edge, margin) else {
+                    continue;
+                };
+                let fit = layout.validate_for(profile);
+                assert_eq!(fit.is_ok(), edge - 2 * margin >= grid);
+                assert_eq!(fit, Renderer::new(&icon, layout).map(|_| ()));
+            }
+        }
+    }
+}

@@ -75,7 +75,7 @@ jobs:
         run: |
           cargo tree -p identicons --locked --all-features --edges normal --prefix none > library-tree.txt
           cat library-tree.txt
-          if grep -Eq '^(clap(_builder|_derive|_lex)?|tempfile) v' library-tree.txt; then
+          if grep -Eq '^(clap(_builder|_derive|_lex)?|tempfile|same-file) v' library-tree.txt; then
             echo "CLI dependencies must not enter the library dependency graph"
             exit 1
           fi
