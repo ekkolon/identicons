@@ -64,7 +64,9 @@ fuzz_target!(|bytes: &[u8]| {
         let (x, y) = (index % edge, index / edge);
         let filled = x >= origin
             && y >= origin
-            && icon.pattern().is_filled((y - origin) / pitch, (x - origin) / pitch);
+            && icon
+                .pattern()
+                .is_filled((y - origin) / pitch, (x - origin) / pitch);
         let expected = if filled {
             icon.color()
         } else {
