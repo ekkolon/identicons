@@ -8,7 +8,7 @@
 'Spec.stridedBound' depends on axioms: [propext, Quot.sound]
 'Spec.stridedDisjoint' depends on axioms: [propext, Quot.sound]
 'Spec.indexedByteBound' depends on axioms: [propext, Quot.sound]
-'Spec.rgbaBufferFits' depends on axioms: [propext]
+'Spec.rgbaBufferFits' does not depend on any axioms
 'Spec.decimalLimit' does not depend on any axioms
 'Spec.roundTrip' depends on axioms: [propext, Quot.sound]
 'Spec.injective' depends on axioms: [propext, Quot.sound]
