@@ -12,6 +12,7 @@ cargo-fuzz = true
 clap = { version = "4.6.10", default-features = false, features = ["std", "derive", "help", "usage", "error-context", "suggestions"] }
 libfuzzer-sys = { version = "0.4", default-features = false, features = ["link_libfuzzer"] }
 identicons = { version = "0.2", path = "..", default-features = false, features = ["png", "svg"] }
+png = { version = "0.18", default-features = false }
 
 [workspace]
 
