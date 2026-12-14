@@ -27,6 +27,7 @@ pub(super) fn check_distinct(input: &Path, output: &Path) -> io::Result<()> {
 pub(super) fn write_file(
     path: &Path,
     in_place: bool,
+    force: bool,
     encode: impl FnOnce(&mut File) -> Result<(), String>,
 ) -> Result<(), String> {
     if in_place {
@@ -34,7 +35,10 @@ pub(super) fn write_file(
     }
 
     let existing_permissions = match fs::symlink_metadata(path) {
-        Ok(info) if info.is_file() => Some(info.permissions()),
+        Ok(info) if info.is_file() && force => Some(info.permissions()),
+        Ok(info) if info.is_file() => {
+            return Err("output already exists; use --force to replace it".into());
+        }
         Ok(_) => {
             return Err("output is not a regular file; use --in-place to write directly".into());
         }
@@ -83,7 +87,7 @@ mod tests {
         let file = dir.path().join("avatar.png");
         fs::write(&file, b"previous image").unwrap();
         assert!(
-            write_file(&file, false, |output| {
+            write_file(&file, false, true, |output| {
                 output.write_all(b"incomplete image").unwrap();
                 Err("injected encoding failure".into())
             })
@@ -98,7 +102,7 @@ mod tests {
         let dir = tempfile::tempdir().unwrap();
         let file = dir.path().join("avatar.png");
         assert!(
-            write_file(&file, false, |output| {
+            write_file(&file, false, false, |output| {
                 output.write_all(b"staged").unwrap();
                 fs::write(&file, b"concurrent writer").unwrap();
                 Ok(())
@@ -117,7 +121,7 @@ mod tests {
         let file = dir.path().join("avatar.png");
         fs::write(&file, b"previous image").unwrap();
         fs::set_permissions(&file, fs::Permissions::from_mode(0o640)).unwrap();
-        write_file(&file, false, |output| {
+        write_file(&file, false, true, |output| {
             assert_eq!(output.metadata().unwrap().permissions().mode() & 0o077, 0);
             output
                 .write_all(b"new image")

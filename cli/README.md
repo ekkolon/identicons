@@ -88,15 +88,16 @@ identicon --seed alice --format svg -o - > alice.svg
 output. The command refuses to write binary PNG data to an interactive
 terminal.
 
-Existing regular files can be replaced, including files with default
-names. The command stages the image in the destination directory and
-replaces the file only after encoding and flushing succeed. When using
+Existing files are not overwritten by default, including files with
+implicit names. Pass `--force` to replace an existing regular file.
+The command stages the image in the destination directory and publishes
+it only after encoding and flushing succeed. When using
 `--seed-file`, choose a different output file. The command checks existing
 regular files for aliases before writing. Keep the paths stable while it runs.
 
 Use `--in-place` only when you need a direct write, such as writing through
 a symlink. A direct write can truncate an existing file or leave a partial
-image on failure.
+image on failure. It cannot be combined with `--force`.
 
 ## Inspect an avatar
 

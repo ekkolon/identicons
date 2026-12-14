@@ -56,6 +56,7 @@ pub(super) struct Args {
     pub(super) output: Option<PathBuf>,
     pub(super) info: bool,
     pub(super) in_place: bool,
+    pub(super) force: bool,
     pub(super) options: Options,
 }
 
@@ -119,7 +120,11 @@ struct Cli {
     #[arg(long, value_enum)]
     compression: Option<Compression>,
 
-    /// Write directly to a named output file.
+    /// Allow replacement of an existing regular output file.
+    #[arg(long, conflicts_with = "in_place")]
+    force: bool,
+
+    /// Write directly to a named output file, allowing truncation.
     #[arg(long)]
     in_place: bool,
 
@@ -179,6 +184,9 @@ pub(super) fn parse(args: impl Iterator<Item = OsString>) -> Result<Args, clap::
     if cli.in_place && (stdout || (cli.info && cli.output.is_none())) {
         return Err(conflict("--in-place requires a file output"));
     }
+    if cli.force && (stdout || (cli.info && cli.output.is_none())) {
+        return Err(conflict("--force requires a file output"));
+    }
     if cli.info && stdout {
         return Err(conflict("--info and '-o -' both want stdout"));
     }
@@ -187,6 +195,7 @@ pub(super) fn parse(args: impl Iterator<Item = OsString>) -> Result<Args, clap::
         output: cli.output,
         info: cli.info,
         in_place: cli.in_place,
+        force: cli.force,
         options: Options {
             format: cli.format,
             compression: cli.compression.map(|value| match value {

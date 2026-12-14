@@ -45,7 +45,9 @@ Apache License, Version 2.0, at your option.
   identifiers. Numeric IDs use the same decimal conversion as the library.
 - Added profile, symmetry, colour, size, margin, format and compression
   options.
-- Named output now uses a temporary file in the destination directory.
+- Named output refuses to overwrite an existing file unless `--force`
+  or `--in-place` is supplied. Staged output uses a temporary file in
+  the destination directory.
   On Unix, staged replacements stay private during encoding. Use
   `--in-place` to write directly.
 - The CLI checks grid dimensions before reading the seed and rejects

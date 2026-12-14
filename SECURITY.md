@@ -63,7 +63,8 @@ The CLI can expose arguments through shell history and process listings.
   result of the final flush before replacing the destination.
 
 The [CLI](cli/README.md#write-a-file-or-pipe-the-result) stages named
-output by default. Keep input and output paths stable during the command.
+output by default and refuses existing destinations unless replacement
+is explicitly requested. Keep input and output paths stable during the command.
 The alias check does not lock the filesystem, and `--in-place` writes
 directly to the destination.
 
