@@ -1,6 +1,7 @@
 """Generate identicons identity and visual vectors independently with hashlib."""
 
 import argparse
+import json
 from hashlib import sha3_512
 from pathlib import Path
 from runpy import run_path
@@ -14,11 +15,15 @@ def identity(namespace, seed):
     return sha3_512(frame).digest()
 
 
+VISUAL_NAMESPACE = b"example.test"
+VISUAL_SEED = b"\0alice\xff"
+
+
 def visual(profile, symmetry, dark, edge, margin, colors):
     grid = {1: 15, 2: 27}[profile]
     height = (grid + 1) // 2 if symmetry == 2 else grid
     width = (grid + 1) // 2 if symmetry == 1 else grid
-    digest = identity(b"example.test", b"\0alice\xff")
+    digest = identity(VISUAL_NAMESPACE, VISUAL_SEED)
 
     def block(domain, counter):
         return sha3_512(
@@ -50,18 +55,38 @@ def visual(profile, symmetry, dark, edge, margin, colors):
                 for scanline in range(origin + y * pitch, origin + (y + 1) * pitch):
                     offset = (scanline * edge + origin + x * pitch) * 3
                     raw[offset:offset + pitch * 3] = foreground * pitch
-    return foreground.hex() + " " + sha3_512(raw).hexdigest()
+    return {
+        "profile": profile,
+        "symmetry": symmetry,
+        "palette": "dark" if dark else "light",
+        "edge": edge,
+        "margin": margin,
+        "foreground_rgb8": foreground.hex(),
+        "background_rgb8": background.hex(),
+        "rows": ["".join("1" if bit else "0" for bit in row) for row in cells],
+        "rgb8_sha3_512": sha3_512(raw).hexdigest(),
+    }
 
 
 def vectors():
     inputs = (
-        (b"", b""),
-        (b"", b"alice"),
-        (b"example\0app", b"\0\x80\xff"),
-        (b"", bytes(range(256)) * 1024),
-        (b"a", b"bc"),
-        (b"ab", b"c"),
+        ("empty", b"", b"", 1),
+        ("ascii", b"", b"alice", 1),
+        ("binary", b"example\0app", b"\0\x80\xff", 1),
+        ("large", b"", bytes(range(256)), 1024),
+        ("split-left", b"a", b"bc", 1),
+        ("split-right", b"ab", b"c", 1),
     )
+    identities = [
+        {
+            "name": name,
+            "namespace_hex": namespace.hex(),
+            "seed_hex": seed.hex(),
+            "repeat": repeat,
+            "digest_hex": identity(namespace, seed * repeat).hex(),
+        }
+        for name, namespace, seed, repeat in inputs
+    ]
     palette = run_path(str(Path(__file__).with_name("generate-palette.py")))["generate"]
     light, dark = palette(240), palette(24)
     fixtures = (
@@ -72,11 +97,29 @@ def vectors():
         (2, 2, 1, 420, 30),
         (2, 3, 1, 79, 2),
     )
+    visuals = [visual(*entry, dark if entry[2] else light) for entry in fixtures]
+    document = {
+        "identity_format": "identicons-identity-v1-sha3-512",
+        "identities": identities,
+        "visual_version": 1,
+        "visual_input": {
+            "namespace_hex": VISUAL_NAMESPACE.hex(),
+            "seed_hex": VISUAL_SEED.hex(),
+            "digest_hex": identity(VISUAL_NAMESPACE, VISUAL_SEED).hex(),
+        },
+        "palettes": {
+            name: [bytes(rgb).hex() for rgb in colors]
+            for name, colors in (("light", light), ("dark", dark))
+        },
+        "visuals": visuals,
+    }
     return {
-        "identity-v1.hex": "".join(identity(*entry).hex() + "\n" for entry in inputs),
+        "identity-v1.hex": "".join(row["digest_hex"] + "\n" for row in identities),
         "visual-v1.hex": "".join(
-            visual(*entry, dark if entry[2] else light) + "\n" for entry in fixtures
+            row["foreground_rgb8"] + " " + row["rgb8_sha3_512"] + "\n"
+            for row in visuals
         ),
+        "conformance-v1.json": json.dumps(document, indent=2) + "\n",
     }
 
 
