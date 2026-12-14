@@ -374,6 +374,9 @@ fn source_conflicts_and_stdout_conflicts_are_usage_errors() {
         &["1", "--seed-file", "seed.dat"],
         &["1", "--in-place", "-o", "-"],
         &["1", "--info", "--in-place"],
+        &["1", "--force", "-o", "-"],
+        &["1", "--info", "--force"],
+        &["1", "--force", "--in-place"],
         &["1", "--info", "--info"],
     ] {
         let output = bin().args(args).output().unwrap();
@@ -435,6 +438,7 @@ fn seed_files_are_never_image_destinations() {
         &[][..],
         &["-o", "./identicon.png"],
         &["--in-place", "-o", "alias.png"],
+        &["--force", "-o", "alias.png"],
         &["--info", "-o", "alias.png"],
     ] {
         let result = bin()
@@ -449,4 +453,34 @@ fn seed_files_are_never_image_destinations() {
         assert_eq!(std::fs::read(&input).unwrap(), b"source data");
         assert_eq!(std::fs::read(&alias).unwrap(), b"source data");
     }
+}
+
+#[test]
+fn existing_outputs_require_explicit_replacement() {
+    let dir = tempfile::tempdir().unwrap();
+    let path = dir.path().join("identicon.png");
+    std::fs::write(&path, b"existing data").unwrap();
+
+    for options in [&[][..], &["-o", "identicon.png"]] {
+        let result = bin()
+            .args(["--seed", "alice"])
+            .args(options)
+            .current_dir(dir.path())
+            .output()
+            .unwrap();
+        assert_eq!(result.status.code(), Some(1));
+        assert!(String::from_utf8_lossy(&result.stderr).contains("--force"));
+        assert_eq!(std::fs::read(&path).unwrap(), b"existing data");
+    }
+
+    let result = bin()
+        .args(["--seed", "alice", "--force"])
+        .current_dir(dir.path())
+        .output()
+        .unwrap();
+    assert!(result.status.success());
+    assert_eq!(
+        std::fs::read(&path).unwrap(),
+        Identicon::from_seed(b"alice").to_png().unwrap()
+    );
 }

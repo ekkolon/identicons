@@ -114,7 +114,7 @@ fn run(args: &Args, icon: &Identicon, renderer: &Renderer<'_>) -> Result<(), Str
         return write_image(renderer, format, compression, BufWriter::new(stdout.lock()));
     }
 
-    output::write_file(path, args.in_place, |file| {
+    output::write_file(path, args.in_place, args.force, |file| {
         write_image(renderer, format, compression, BufWriter::new(file))
     })
     .map_err(|err| format!("{}: {err}", path.display()))

@@ -88,7 +88,8 @@ so inspect the actual colours and their order.
 every same-length edit to a file during a read.
 
 [Named output](../cli/src/output.rs) normally goes to a temporary file
-beside its destination. Check that an encoding failure leaves an existing
+beside its destination. Existing files require explicit `--force`
+for staged replacement. Check that an encoding failure leaves an existing
 file intact and that a concurrently created file at a previously absent
 path survives. Replacements copy basic permissions. They can change file
 ownership, break hard links and lose other metadata. Flushing does not
