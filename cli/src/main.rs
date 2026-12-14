@@ -13,7 +13,7 @@ mod args;
 mod output;
 mod seed;
 
-use args::{Args, Format, Source, parse};
+use args::{Args, Format, Metadata, Source, parse};
 
 fn prepare(args: &Args) -> Result<(VisualConfig<'_>, Layout), String> {
     let options = &args.options;
@@ -61,7 +61,7 @@ fn destination(args: &Args, format: Format) -> Option<Cow<'_, std::path::Path>> 
     if let Some(path) = args.output.as_deref() {
         return Some(Cow::Borrowed(path));
     }
-    if args.info {
+    if args.metadata.is_some() {
         return None;
     }
     let extension = format.extension();
@@ -78,10 +78,10 @@ fn write_metadata(
     mut output: impl Write,
     icon: &Identicon,
     renderer: &Renderer<'_>,
-    json: bool,
+    metadata: Metadata,
 ) -> io::Result<()> {
     let [r, g, b] = icon.color();
-    if json {
+    if metadata == Metadata::Json {
         let [br, bg, bb] = icon.background();
         write!(
             output,
@@ -128,8 +128,8 @@ fn run(args: &Args, icon: &Identicon, renderer: &Renderer<'_>) -> Result<(), Str
                 .map_err(|err| format!("{}: {err}", output.display()))?;
         }
     }
-    if args.info {
-        write_metadata(io::stdout().lock(), icon, renderer, args.info_json)
+    if let Some(metadata) = args.metadata {
+        write_metadata(io::stdout().lock(), icon, renderer, metadata)
             .map_err(|err| err.to_string())?;
     }
 

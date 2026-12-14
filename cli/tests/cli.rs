@@ -554,7 +554,7 @@ fn json_metadata_has_a_versioned_schema_and_no_implicit_output() {
         .output()
         .unwrap();
     assert!(result.status.success());
-    assert!(result.stderr.is_empty());
+    assert_eq!(result.stderr, [] as [u8; 0]);
     assert!(!dir.path().join("identicon.png").exists());
 
     let icon = Identicon::from_seed(b"alice");
@@ -589,6 +589,6 @@ fn json_metadata_has_a_versioned_schema_and_no_implicit_output() {
     ] {
         let result = bin().args(args).output().unwrap();
         assert_eq!(result.status.code(), Some(2));
-        assert!(result.stdout.is_empty());
+        assert_eq!(result.stdout, [] as [u8; 0]);
     }
 }

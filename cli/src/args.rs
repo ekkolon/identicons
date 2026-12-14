@@ -51,12 +51,17 @@ pub(super) struct Options {
     pub(super) margin: Option<u32>,
 }
 
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub(super) enum Metadata {
+    Text,
+    Json,
+}
+
 #[derive(Debug, PartialEq, Eq)]
 pub(super) struct Args {
     pub(super) source: Source,
     pub(super) output: Option<PathBuf>,
-    pub(super) info: bool,
-    pub(super) info_json: bool,
+    pub(super) metadata: Option<Metadata>,
     pub(super) in_place: bool,
     pub(super) force: bool,
     pub(super) options: Options,
@@ -166,6 +171,12 @@ struct Cli {
     #[arg(long, value_name = "PX")]
     margin: Option<u32>,
 
+    #[command(flatten)]
+    metadata: MetadataArgs,
+}
+
+#[derive(Debug, clap::Args)]
+struct MetadataArgs {
     /// Print identity, colour and grid; write an image only with -o.
     #[arg(long)]
     info: bool,
@@ -192,7 +203,13 @@ pub(super) fn parse(args: impl Iterator<Item = OsString>) -> Result<Args, clap::
         .output
         .as_deref()
         .is_some_and(|path| path.as_os_str() == "-");
-    let info = cli.info || cli.info_json;
+    let metadata = match (cli.metadata.info, cli.metadata.info_json) {
+        (true, false) => Some(Metadata::Text),
+        (false, true) => Some(Metadata::Json),
+        (false, false) => None,
+        (true, true) => return Err(conflict("choose one metadata format")),
+    };
+    let info = metadata.is_some();
     if cli.in_place && (stdout || (info && cli.output.is_none())) {
         return Err(conflict("--in-place requires a file output"));
     }
@@ -205,8 +222,7 @@ pub(super) fn parse(args: impl Iterator<Item = OsString>) -> Result<Args, clap::
     Ok(Args {
         source,
         output: cli.output,
-        info,
-        info_json: cli.info_json,
+        metadata,
         in_place: cli.in_place,
         force: cli.force,
         options: Options {
