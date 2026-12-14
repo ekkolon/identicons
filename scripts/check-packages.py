@@ -19,6 +19,11 @@ def check_package(source, required):
     prefix = f"{name}-{version}"
     path = ROOT / "target" / "package" / f"{prefix}.crate"
     with tarfile.open(path, "r:gz") as archive:
+        for member in archive:
+            parts = member.name.split("/")[1:]
+            if parts[:1] == ["scripts"] or "__pycache__" in parts or member.name.endswith(".pyc"):
+                raise SystemExit(f"{path.name}: unexpected maintainer file {member.name}")
+
         def read(relative):
             member = archive.getmember(f"{prefix}/{relative}")
             if not member.isfile():
