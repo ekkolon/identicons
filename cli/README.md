@@ -1,114 +1,130 @@
 # identicon
 
-Generate deterministic, GitHub-inspired avatars from numeric IDs, text or
-files. A command-line tool powered by the
-[`identicons`](https://crates.io/crates/identicons) Rust library. All generation
-runs locally without network access.
+Create a PNG or SVG avatar from a number, a string or the contents of a file.
+The command runs locally and writes a PNG by default.
 
-[crates.io](https://crates.io/crates/identicons-cli) · [Library documentation](https://docs.rs/identicons)
+## Install from source
 
-## Installation
-
-Requires Rust 1.85 or later.
+From the repository root, use Rust 1.85 or later to install the
+`identicons-cli` package. The executable is called `identicon`.
 
 ```sh
-cargo install identicons-cli --locked
-```
-
-## Quick start
-
-```sh
+cargo install --locked --path cli
 identicon --seed alice -o alice.png
 ```
 
-By default, the tool generates a 420 × 420 PNG with a mirrored 15 × 15 grid
-and a light background.
+To try the command without installing it, run
+`cargo run --locked -p identicons-cli -- --seed alice -o alice.png`
+from the repository root.
 
-## Input
+## Choose one input
 
-Supply exactly one input source:
+| Input | Example | Default output |
+| --- | --- | --- |
+| Unsigned 64-bit ID | `identicon 42` | `42.png` |
+| UTF-8 text | `identicon --seed alice` | `identicon.png` |
+| Regular file | `identicon --seed-file photo.jpg` | `identicon.png` |
 
-| Input | Example |
-| --- | --- |
-| Unsigned 64-bit numeric ID | `identicon 583231` |
-| UTF-8 text | `identicon --seed alice` |
-| Bytes from a regular file | `identicon --seed-file image.dat` |
+`--seed-file` reads the file as a stream of bytes. For a photo, that
+includes the metadata. The command does not decode or resize the source
+image. Keep the file unchanged while the command reads it.
 
-File inputs are hashed incrementally. Numeric IDs are converted to canonical
-decimal text. In a shared namespace, `identicon 42` and
-`identicon --seed 42` produce the same image. Use distinct namespaces
-when IDs and usernames belong to different systems.
+The command strips leading zeros from numeric IDs. With the same namespace,
+`identicon 0042` and `identicon --seed 42` produce the same avatar. Use
+`--seed 0042` to keep the zeros. Give account IDs and usernames separate
+namespaces if they should produce different avatars.
 
 ```sh
-identicon 42 --namespace app.users.id -o user.png
-identicon --seed 42 --namespace app.users.name -o name.png
+identicon 42 --namespace app.accounts -o account.png
+identicon --seed 42 --namespace app.names -o username.png
 ```
 
-Without `-o`, the output is named `<ID>.png` for numeric IDs or `identicon.png`
-for text and file inputs. SVG output uses the `.svg` extension instead.
+## Customise the image
 
-## Customize the image
+The default image is 420 × 420 pixels with a light background. For a
+denser grid on a dark background, try the following command.
 
 ```sh
-identicon --seed alice --namespace example.profiles \
-  --profile dense --theme dark --size 128 -o alice.png
+identicon --seed alice --profile dense --theme dark --size 128 -o dense.png
 ```
 
-| Option | Values or behavior |
-| --- | --- |
-| `--profile` | `avatar` (15 × 15, default), `dense` (27 × 27) |
-| `--symmetry` | `horizontal` (default), `vertical`, `none` |
-| `--theme` | `light` (default), `dark` |
-| `--size` | Square edge in pixels; default 420, maximum 8192 |
-| `--margin` | Minimum margin in pixels; scaled by default |
-| `--format` | `png` (default), `png-indexed`, `svg` |
-| `--compression` | `fast` (default), `compact`; PNG only |
-| `--foreground` | Comma-separated RGB hex palette |
-| `--background` | RGB hex background |
+| Option | Accepted values | Default |
+| --- | --- | --- |
+| `--profile` | `avatar` (15 × 15) or `dense` (27 × 27) | `avatar` |
+| `--symmetry` | `horizontal` (left to right), `vertical` (top to bottom) or `none` | `horizontal` |
+| `--theme` | `light` or `dark` | `light` |
+| `--size` | Square edge in pixels, up to 8,192 | `420` |
+| `--margin` | Minimum border on each side, in pixels | Scaled to fit |
+| `--foreground` | Comma-separated RGB hex colours | Theme palette |
+| `--background` | One RGB hex colour | Theme background |
+| `--format` | `png`, `png-indexed` or `svg` | `png` |
+| `--compression` | `fast` or `compact` for PNG output | `fast` |
+| `--namespace` | UTF-8 text | Empty string |
 
-Custom palettes require 1, 2, 4, 8, 16, 32 or 64 unique foreground colours,
-each with at least 3:1 contrast against the background. Quote colours with
-`#` when using a shell. The image must be large enough to fit every grid cell.
+The grid must fit inside the margins. For example, a 32-pixel image with
+the dense profile allows at most two pixels of margin on each side.
 
-## Output and scripting
+A custom palette takes 1, 2, 4, 8, 16, 32 or 64 distinct foreground
+colours. Every entry needs at least 3:1 contrast against the background.
+Use `RRGGBB` or `#RRGGBB` and quote the leading `#` in a shell.
 
 ```sh
-# Stream SVG to stdout
-identicon --seed alice --format svg -o -
+identicon --seed alice --foreground '#17365d,#722040' --background ffffff -o custom.png
+```
 
-# Write a one-bit indexed PNG with compact compression
-identicon --seed alice --format png-indexed --compression compact -o alice.png
+## Write a file or pipe the result
 
-# Inspect the full SHA3-512 digest, foreground colour and grid
+`--format` selects the encoder regardless of the filename. Both PNG
+formats decode to the same RGB pixels. Indexed PNG uses one bit per pixel.
+For SVG, the default filename ends in `.svg`.
+
+```sh
+identicon --seed alice --format png-indexed --compression compact -o small.png
+identicon --seed alice --format svg -o - > alice.svg
+```
+
+`-o FILE` and `--output FILE` name the destination. Use `-o -` for standard
+output. The command refuses to write binary PNG data to an interactive
+terminal.
+
+Existing regular files can be replaced, including files with default
+names. The command stages the image in the destination directory and
+replaces the file only after encoding and flushing succeed. When using
+`--seed-file`, choose a different output file. The command checks existing
+regular files for aliases before writing. Keep the paths stable while it runs.
+
+Use `--in-place` only when you need a direct write, such as writing through
+a symlink. A direct write can truncate an existing file or leave a partial
+image on failure.
+
+## Inspect an avatar
+
+```sh
 identicon --seed alice --info
 ```
 
-Use `-o FILE` to choose a destination. Named files are staged beside the
-destination and published only after encoding succeeds. Use `--in-place` only
-when direct output is intended, such as writing through a symlink.
-Direct writes can leave a partial image if encoding fails. With
-`--seed-file`, choose a different destination, including when using the
-default filename. The CLI checks existing regular files for aliases
-before writing. Keep the paths stable while the command runs.
+`--info` prints the SHA3-512 digest, foreground colour and grid to standard
+output. It skips image output unless you also supply a filename with `-o`.
+It cannot share standard output with `-o -`. Combining `--in-place` and
+`--info` requires a named output file.
 
-`--info` writes no image unless a named output is also supplied. It cannot be
-combined with `-o -`. Using `--in-place` with `--info` requires a named output. PNG output to an interactive terminal is refused;
-redirect it or write to a file.
+| Exit status | Meaning |
+| ---: | --- |
+| 0 | Success, including help and version output |
+| 1 | Runtime or I/O failure |
+| 2 | Invalid arguments or image settings |
 
-Exit codes: `0` success, `1` runtime or I/O error, `2` invalid usage.
-Run `identicon --help` for the full argument reference.
+Run `identicon --help` for the full option list.
 
-## Security
+## Privacy
 
-Identicons are visual hints, not authentication. Compare the full identity
-digest with a trusted reference when checking integrity. Public digests and
-images do not conceal guessable inputs. Avoid passing secrets as seeds;
-command-line arguments can also be exposed through shell history or process
-inspection.
+Shell history and process listings can expose command-line arguments.
+A public avatar or digest also lets someone test guesses for the seed.
+Use opaque identifiers and never rely on an image to authenticate a user.
 
-See the [V1 format specification](https://github.com/ekkolon/identicons/blob/main/docs/formats.md)
-and [security policy](https://github.com/ekkolon/identicons/blob/main/SECURITY.md).
+See the [library guide](../README.md), [V1 format](../docs/formats.md)
+and [security policy](../SECURITY.md).
 
 ## License
 
-[MIT](LICENSE).
+[MIT](LICENSE)

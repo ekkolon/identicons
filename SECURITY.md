@@ -1,56 +1,72 @@
 # Security policy
 
-Report suspected vulnerabilities privately through
-[GitHub security reporting](https://github.com/ekkolon/identicons/security/advisories/new)
-if enabled, or contact the maintainer at dev@nelsondominguez.de. Include
-the crate or commit version, enabled features, target platform, input
-conditions and impact. Keep real identifiers, keys and credentials out
-of the report. Coordinate public disclosure with the maintainer.
+## Report a vulnerability
 
-## Supported versions
+Email [dev@nelsondominguez.de](mailto:dev@nelsondominguez.de) or use
+[GitHub private vulnerability reporting](https://github.com/ekkolon/identicons/security/advisories/new)
+if it is available. Please coordinate disclosure with the maintainer
+before posting details publicly.
 
-During pre-1.0 development, report issues against the development branch
-or the latest published release of each package. Reports about older
-versions are welcome. Include the package name, since the library and CLI
-ship separately.
+Include as much of the following as you can.
 
-## Identity and display
+- The affected package (`identicons` or `identicons-cli`) and version or commit
+- The target platform, Rust version and enabled Cargo features
+- Steps to reproduce the issue using synthetic data
+- What you expected, what happened and who could be affected
 
-The full, versioned SHA3-512 digest is a deterministic fingerprint of exact
-namespace and seed bytes. To verify input integrity, recompute the full
-digest with the same namespace and compare it with a trusted reference
-digest obtained through an authenticated channel. Parsing bytes or hex
-checks the representation alone. Do not compare images to authenticate users,
-keys or devices. Exact-image bounds apply only with an unchanged raster,
-profile and palette. Visual approximation, resizing or colour perception
-can make images much easier to confuse.
+Remove real identifiers, credentials and keys from the example and any logs.
 
-In the idealized hash model, the digest's generic classical collision
-and preimage costs are approximately 2^256 and 2^512 queries. Generic
-quantum collision and preimage estimates are approximately 2^(512/3)
-and 2^256 queries assuming access to the requisite coherent resources.
-Second-preimage estimates for ordinary fixed messages have the same
-exponents as preimage search. These are query estimates and do not price
-circuit depth, memory or actual machines. They are not claims of formal
-verification or of independent cryptographic audit.
+## Versions
 
-Public namespaces prevent accidental correlation by direct digest equality
-when the same input is used under distinct namespace byte strings.
-Anyone who can guess inputs can re-derive their digests under known
-namespaces. Use opaque identifiers when public input recovery matters.
-Do not use the digest as a password hash, MAC, key derivation function or
-signature. Canonically frame structured application inputs before hashing.
+During pre-1.0 development, please check the current development branch
+or the latest available release of the affected package. Reports about
+older versions are also welcome. The library and CLI ship separately.
 
-## Resource limits
+## Choosing and checking identities
 
-Hashing is linear in input bytes. Cap untrusted streams for the service
-using the library. Core derivation works without a heap. The renderer
-limits the raster edge to 8192 pixels and checks the full buffer size
-before rendering. For public endpoints, choose a smaller budget that
-accounts for request concurrency. Use caller-owned scanlines or streaming
-PNG where a full RGB buffer is undesirable. Encoder or writer failure may
-leave a partial stream. The CLI stages named output before publishing
-by default. Applications writing through the library can stage output
-the same way when they require replacement after a successful encode.
+An avatar helps people recognise an account. Similar images are easy to
+confuse, and different inputs can produce identical pixels. Never use an
+avatar to authenticate a person, device or key.
 
-[Format and collision specification](docs/formats.md)
+For an integrity check, obtain the expected digest and format identifier
+through an authenticated channel. Recompute the digest from the same
+namespace and seed bytes and compare all 64 bytes. Parsing a hex string
+only checks its representation. Anyone who can replace both the data and
+the reference digest can make the check pass.
+
+`IdentityDigest` is an unkeyed SHA3-512 fingerprint. Do not use it to
+store passwords, derive keys, sign messages or authenticate a sender.
+
+## Protecting personal data
+
+Anyone who knows the namespace can try likely seeds and compare the
+resulting digest or avatar. Prefer an opaque, randomly assigned identifier
+to an email address, username or other predictable personal data.
+
+Use separate namespaces for different kinds of identifiers. In the same
+namespace, the number `42` and the text `42` intentionally have the same
+digest. If a seed combines several fields, encode their boundaries
+unambiguously before passing it to the library.
+
+The CLI can expose arguments through shell history and process listings.
+`--info` prints the full digest, so consider what your logs retain.
+
+## Limits for applications
+
+- Bound input length and concurrent work. Hashing time grows with the
+  number of input bytes, even when the input is streamed.
+- Choose an image size budget. At the maximum edge of 8,192 pixels, a
+  full RGB8 buffer needs 192 MiB. One RGB8 row needs 24 KiB. Streaming
+  PNG also requires memory for the encoder and destination.
+- Handle write failures. A writer can receive part of an image before
+  returning an error. When replacing a file, stage output and check the
+  result of the final flush before replacing the destination.
+
+The [CLI](cli/README.md#write-a-file-or-pipe-the-result) stages named
+output by default. Keep input and output paths stable during the command.
+The alias check does not lock the filesystem, and `--in-place` writes
+directly to the destination.
+
+See the [collision model](docs/formats.md#collision-model) for the
+assumptions behind exact-image probabilities and the
+[verification guide](verification/README.md) for the scope of the proofs.

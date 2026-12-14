@@ -1,41 +1,79 @@
-# V1 mathematical model
+# Checking the V1 model
 
-Install [Elan](https://lean-lang.org/install/), stable Rust and Python 3.10
-or later. Elan selects the Lean version in `lean-toolchain` and supplies Lake.
-If your shell cannot find `lake` after installing Elan, run
-`export PATH="${ELAN_HOME:-$HOME/.elan}/bin:$PATH"` on Linux or macOS.
+[Spec.lean](Spec.lean) contains 18 theorems about a handwritten model of
+the [V1 format](../docs/formats.md). A separate test compares the model
+with output from the Rust CLI. Run both checks when changing the format.
 
-Run from the repository root. The comparison script also builds the model
-when invoked directly. It looks for Lake on PATH and then in Elan's bin
-directory.
+## Run the checks
 
-```sh
-cargo build --locked -p identicons-cli
-cd verification
-lake build
-lake env lean -DwarningAsError=true Spec.lean | diff -u axioms.txt -
-python3 compare.py "${CARGO_TARGET_DIR:-../target}/debug/identicon"
+Install Rust, Python 3.10 or later and [Elan](https://lean-lang.org/install/).
+Elan provides Lake and selects Lean 4.19.0 from [lean-toolchain](lean-toolchain).
+The Python driver uses only the standard library.
+
+Start in the repository root in Bash. The script runs `lake build` before
+it compares the two implementations.
+
+```bash
+(
+  set -eo pipefail
+  target_dir="${CARGO_TARGET_DIR:-target}"
+  cargo build --locked -p identicons-cli --target-dir "$target_dir"
+  binary="$(cd "$target_dir" && pwd)/debug/identicon"
+  cd verification
+  python3 compare.py "$binary"
+  lake env lean -DwarningAsError=true Spec.lean | diff -u axioms.txt -
+)
 ```
 
-The Lean kernel checks the statements in [Spec.lean](Spec.lean).
-[axioms.txt](axioms.txt) records every reported dependency. Review changes
-to this inventory alongside changes to the statements.
+A successful run ends with `122 CLI/model comparisons passed` and no
+output from `diff`. Lake may replay the axiom reports from a cached build.
+The `info` lines list proof dependencies. Review any change to
+[axioms.txt](axioms.txt) alongside the affected theorem and its proof.
 
-- Framing uses lists of natural numbers for byte values. Eight-byte
-  big-endian lengths decode exactly for fields shorter than 2⁶⁴ bytes.
-  Equal encodings imply equal namespace and seed. The constant prefix
-  is common to both inputs and omitted. This does not imply hash uniqueness.
-- Decimal conversion round-trips, is injective, emits ASCII digits and
-  fits the 20-digit budget for unsigned 64-bit inputs.
-- Horizontal reflection applies to arbitrary post-remapping bits.
-  Independent row and column recovery assumes a column within the width.
-  Other statements bound palette indices, row windows, cell extents and
-  RGB offsets under their stated hypotheses.
+If Bash cannot find `lake` after you install Elan on Linux or macOS,
+add Elan's executables to the current shell's search path.
 
-The model is handwritten. No Rust extraction, hash proof, image encoder
-verification or proof of compiled behaviour is implied. The differential
-driver uses Python hashlib, the shipped palettes and the CLI's observed
-digest to derive independent shape bits. It compares the digest against
-the Lean-framed decimal ID and checks the full horizontal grid and colour
-on both profiles. Other symmetry modes, padding and blank remapping are
-covered separately in Rust. Keep the two forms of evidence distinct.
+```sh
+export PATH="${ELAN_HOME:-$HOME/.elan}/bin:$PATH"
+```
+
+The Python driver also checks Elan's bin directory directly. Run it from
+`verification/` so it can find the model and the test vectors.
+
+## What Lean proves
+
+| Property | Scope |
+| --- | --- |
+| Field framing | An eight-byte big-endian prefix recovers the length of a field shorter than `2^64` bytes. Equal frames imply equal namespaces and seeds. |
+| Numeric IDs | Decimal conversion round-trips, produces ASCII digits and uses at most 20 digits for a `u64`. Distinct numbers have distinct encodings. |
+| Grid | The horizontal reflection agrees on both sides of the centre column. A row-major index recovers its row and column when the column is within the row. |
+| Index bounds | Reduction modulo 64 selects a valid entry in a 64-colour palette. An eight-byte read fits in the 96-byte pattern buffer for row indices below 27 and row widths up to 27 bits. |
+| Raster bounds | If the grid fits, a pixel within a cell lies within the image. Valid pixel coordinates and channel numbers give an offset within the RGB8 buffer. |
+
+The framing model represents byte sequences as lists of natural numbers
+and omits the common fixed prefix. The reflection theorem takes the bits
+after blank-pattern handling. The proofs establish properties of these
+definitions. They do not prove that the Rust code implements them, that
+SHA3-512 is collision-free or that image encoders are correct.
+
+## What the CLI comparison covers
+
+[compare.py](compare.py) tests 61 numeric IDs on each profile, including
+zero, values around powers of ten and the maximum `u64`. It uses the
+`app.users` namespace, horizontal symmetry, the light palette for even IDs
+and the dark palette for odd IDs.
+
+1. [Compare.lean](Compare.lean) encodes the decimal ID and frames the two
+   fields. Python adds the fixed prefix, hashes the frame with `hashlib`
+   and checks the full digest against `identicon --info`.
+2. Python derives pattern bits and a colour byte from the CLI digest.
+   It handles the blank pattern before Lean mirrors the grid and computes
+   the palette index.
+3. Python looks up the foreground in the
+   [V1 vectors](../tests/conformance-v1.json) and checks the colour and
+   every row against the CLI output.
+
+The comparison stops at the grid. The [Rust tests](../tests/visual.rs)
+cover other symmetry settings and rendering. The
+[decoder tests](../src/visual.rs) exercise individual bits, padding and
+the blank pattern directly.
