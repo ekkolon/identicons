@@ -307,20 +307,13 @@ impl Identicon {
         Self::from_identity(IdentityDigest::from_seed(seed))
     }
 
-    /// Derive a default avatar from a canonical decimal unsigned ID.
+    /// Derive a default avatar from a decimal ID in the empty namespace.
+    ///
+    /// Equivalent to hashing its canonical decimal ASCII bytes with
+    /// [Self::from_seed]. For namespaced IDs use [IdentityDigest::from_user_id].
     #[must_use]
-    pub fn from_user_id(mut id: u64) -> Self {
-        let mut bytes = [0; 20];
-        let mut start = bytes.len() - 1;
-        loop {
-            bytes[start] = b"0123456789"[(id % 10) as usize];
-            id /= 10;
-            if id == 0 {
-                break;
-            }
-            start -= 1;
-        }
-        Self::from_seed(&bytes[start..])
+    pub fn from_user_id(id: u64) -> Self {
+        Self::from_identity(IdentityDigest::from_user_id(b"", id))
     }
 
     /// Render a precomputed complete identity in the default visual format.

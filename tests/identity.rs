@@ -116,3 +116,26 @@ fn streaming_integrity_across_sponge_boundaries() {
         }
     }
 }
+
+#[test]
+fn decimal_ids_share_exact_seed_semantics() {
+    use identicons::Identicon;
+    assert_eq!(IdentityDigest::FORMAT, "identicons-identity-v1-sha3-512");
+    let boundaries = (0..=19).flat_map(|k| {
+        let n = 10_u64.pow(k);
+        [n - 1, n, n + 1]
+    });
+    for id in boundaries.chain([u64::MAX]) {
+        let decimal = id.to_string();
+        for namespace in [b"".as_slice(), b"users\0\xff"] {
+            assert_eq!(
+                IdentityDigest::from_user_id(namespace, id),
+                IdentityDigest::in_namespace(namespace, decimal.as_bytes())
+            );
+        }
+        assert_eq!(
+            Identicon::from_user_id(id),
+            Identicon::from_seed(decimal.as_bytes())
+        );
+    }
+}

@@ -14,6 +14,35 @@ const DIGEST_BYTES: usize = 64;
 pub struct IdentityDigest([u8; DIGEST_BYTES]);
 
 impl IdentityDigest {
+    /// Stable identifier to store alongside the raw or hexadecimal digest.
+    pub const FORMAT: &'static str = "identicons-identity-v1-sha3-512";
+
+    /// Hash the canonical decimal ASCII representation of an unsigned ID.
+    ///
+    /// An ID and its decimal text intentionally share an identity. Use
+    /// separate namespaces when your application distinguishes these types.
+    ///
+    /// ```
+    /// use identicons::IdentityDigest;
+    /// let id = IdentityDigest::from_user_id(b"app.users", 42);
+    /// assert_eq!(id, IdentityDigest::in_namespace(b"app.users", b"42"));
+    /// assert_ne!(id, IdentityDigest::in_namespace(b"app.names", b"42"));
+    /// ```
+    #[must_use]
+    pub fn from_user_id(namespace: &[u8], mut id: u64) -> Self {
+        // Every u64 has 1–20 decimal digits, including zero itself.
+        let mut bytes = [0; 20];
+        let mut start = bytes.len();
+        loop {
+            start -= 1;
+            bytes[start] = b"0123456789"[(id % 10) as usize];
+            id /= 10;
+            if id == 0 {
+                return Self::in_namespace(namespace, &bytes[start..]);
+            }
+        }
+    }
+
     /// Derive an identity in the empty namespace.
     #[must_use]
     pub fn from_seed(seed: &[u8]) -> Self {
@@ -116,6 +145,17 @@ impl fmt::Display for ParseIdentityError {
 impl core::error::Error for ParseIdentityError {}
 
 /// Derive a SHA3-512 identity incrementally from a seed of known length.
+///
+/// ```
+/// use identicons::{IdentityDigest, IdentityHasher, SeedLengthError};
+/// # fn main() -> Result<(), SeedLengthError> {
+/// let mut state = IdentityHasher::new(b"files", 5);
+/// state.update(b"al")?;
+/// state.update(b"ice")?;
+/// assert_eq!(state.finalize()?, IdentityDigest::in_namespace(b"files", b"alice"));
+/// # Ok(()) }
+/// ```
+#[must_use = "call finalize to obtain the identity digest"]
 pub struct IdentityHasher {
     state: Sha3_512,
     remaining: u64,
@@ -131,7 +171,6 @@ impl fmt::Debug for IdentityHasher {
 
 impl IdentityHasher {
     /// Start hashing a seed with a declared byte length.
-    #[must_use]
     pub fn new(namespace: &[u8], seed_bytes: u64) -> Self {
         Self {
             state: identity_state(namespace, seed_bytes),
