@@ -1,4 +1,6 @@
 'Spec.mirror' depends on axioms: [propext, Quot.sound]
+'Spec.mirrorVertical' depends on axioms: [propext, Quot.sound]
+'Spec.paletteIndexAny' depends on axioms: [propext]
 'Spec.independent' depends on axioms: [propext, Quot.sound]
 'Spec.paletteIndex' depends on axioms: [propext]
 'Spec.axis' depends on axioms: [propext, Quot.sound]

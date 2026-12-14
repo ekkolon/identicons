@@ -11,6 +11,20 @@ theorem mirror (bits : Nat → Bool) (n x y : Nat) (hx : x < n) :
   unfold grid foldCol
   rw [show n-1-(n-1-x) = x by omega, Nat.min_comm]
 
+def gridVertical (bits : Nat → Bool) (n x y : Nat) :=
+  bits (foldCol n y * n + x)
+
+def gridNone (bits : Nat → Bool) (n x y : Nat) :=
+  bits (y * n + x)
+
+theorem mirrorVertical (bits : Nat → Bool) (n x y : Nat) (hy : y < n) :
+    gridVertical bits n x (n-1-y) = gridVertical bits n x y := by
+  unfold gridVertical foldCol
+  rw [show n-1-(n-1-y) = y by omega, Nat.min_comm]
+
+theorem paletteIndexAny (size b : Nat) (positive : 0 < size) :
+    b % size < size := Nat.mod_lt _ positive
+
 theorem independent (w x y : Nat) (hx : x < w) :
     (y*w+x)/w = y ∧ (y*w+x)%w = x := by
   rw [Nat.add_comm, Nat.add_mul_div_right _ _ (by omega : w > 0),
@@ -43,6 +57,8 @@ theorem decimalLimit (id : Fin (2^64)) : id.val < 10^20 := by
   exact Nat.lt_trans id.isLt (by decide)
 
 #print axioms mirror
+#print axioms mirrorVertical
+#print axioms paletteIndexAny
 #print axioms independent
 #print axioms paletteIndex
 #print axioms axis

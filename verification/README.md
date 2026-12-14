@@ -1,6 +1,6 @@
 # Checking the V1 model
 
-[Spec.lean](Spec.lean) contains 18 theorems about a handwritten model of
+[Spec.lean](Spec.lean) contains 20 theorems about a handwritten model of
 the [V1 format](../docs/formats.md). A separate test compares the model
 with output from the Rust CLI. Run both checks when changing the format.
 
@@ -25,7 +25,7 @@ it compares the two implementations.
 )
 ```
 
-A successful run ends with `122 CLI/model comparisons passed` and no
+A successful run ends with `402 CLI/model comparisons passed` and no
 output from `diff`. Lake may replay the axiom reports from a cached build.
 The `info` lines list proof dependencies. Review any change to
 [axioms.txt](axioms.txt) alongside the affected theorem and its proof.
@@ -46,8 +46,8 @@ The Python driver also checks Elan's bin directory directly. Run it from
 | --- | --- |
 | Field framing | An eight-byte big-endian prefix recovers the length of a field shorter than `2^64` bytes. Equal frames imply equal namespaces and seeds. |
 | Numeric IDs | Decimal conversion round-trips, produces ASCII digits and uses at most 20 digits for a `u64`. Distinct numbers have distinct encodings. |
-| Grid | The horizontal reflection agrees on both sides of the centre column. A row-major index recovers its row and column when the column is within the row. |
-| Index bounds | Reduction modulo 64 selects a valid entry in a 64-colour palette. An eight-byte read fits in the 96-byte pattern buffer for row indices below 27 and row widths up to 27 bits. |
+| Grid | Horizontal and vertical reflections agree across their centre lines. A row-major index recovers its row and column when the column is within the row. |
+| Index bounds | Reduction modulo any positive palette size selects a valid entry. An eight-byte read fits in the 96-byte pattern buffer for row indices below 27 and row widths up to 27 bits. |
 | Raster bounds | If the grid fits, a pixel within a cell lies within the image. Valid pixel coordinates and channel numbers give an offset within the RGB8 buffer. |
 
 The framing model represents byte sequences as lists of natural numbers
@@ -60,20 +60,21 @@ SHA3-512 is collision-free or that image encoders are correct.
 
 [compare.py](compare.py) tests 61 numeric IDs on each profile, including
 zero, values around powers of ten and the maximum `u64`. It uses the
-`app.users` namespace, horizontal symmetry, the light palette for even IDs
-and the dark palette for odd IDs.
+`app.users` namespace, all three symmetry modes, the light palette for
+even IDs and the dark palette for odd IDs. Additional cases use custom
+palettes of every permitted smaller size.
 
 1. [Compare.lean](Compare.lean) encodes the decimal ID and frames the two
    fields. Python adds the fixed prefix, hashes the frame with `hashlib`
    and checks the full digest against `identicon --info`.
 2. Python derives pattern bits and a colour byte from the CLI digest.
-   It handles the blank pattern before Lean mirrors the grid and computes
+   It handles the blank pattern before Lean maps the grid and computes
    the palette index.
 3. Python looks up the foreground in the
    [V1 vectors](../tests/conformance-v1.json) and checks the colour and
    every row against the CLI output.
 
 The comparison stops at the grid. The [Rust tests](../tests/visual.rs)
-cover other symmetry settings and rendering. The
+cover rendering and additional inputs. The
 [decoder tests](../src/visual.rs) exercise individual bits, padding and
 the blank pattern directly.

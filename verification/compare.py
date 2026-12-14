@@ -15,12 +15,19 @@ def cases():
         ids.update((10**power - 1, 10**power, 10**power + 1))
     for value in sorted(ids):
         for profile, grid in ((1, 15), (2, 27)):
-            yield str(value), profile, grid
+            for symmetry in (1, 2, 3):
+                yield str(value), profile, grid, symmetry, 64
+    # Exercise every supported custom palette size without relying on the
+    # built-in 64-entry selection alone.
+    for count in (1, 2, 4, 8, 16, 32):
+        for profile, grid in ((1, 15), (2, 27)):
+            for symmetry in (1, 2, 3):
+                yield str(count + 1), profile, grid, symmetry, count
 
 
-def visual_block(digest, profile, domain):
+def visual_block(digest, profile, symmetry, domain, counter=0):
     return sha3_512(
-        b"identicons\0\1\1" + bytes((domain, profile, 1, 0)) + digest
+        b"identicons\0\1\1" + bytes((domain, profile, symmetry, counter)) + digest
     ).digest()
 
 
@@ -49,29 +56,36 @@ def main(binary):
     vectors = json.loads(Path("../tests/conformance-v1.json").read_text(encoding="utf-8"))
     fixtures = []
     observed = []
-    for value, profile, grid in cases():
+    for value, profile, grid, symmetry, count in cases():
         name = "avatar" if profile == 1 else "dense"
         theme = "light" if int(value) % 2 == 0 else "dark"
-        lines = subprocess.check_output(
-            [binary, value, "--namespace", "app.users", "--profile", name,
-             "--theme", theme, "--info"], text=True
-        ).splitlines()
+        axis = ("horizontal", "vertical", "none")[symmetry - 1]
+        args = [binary, value, "--namespace", "app.users", "--profile", name,
+                "--theme", theme, "--symmetry", axis, "--info"]
+        if count != 64:
+            args += ["--foreground", ",".join(vectors["palettes"][theme][:count])]
+        lines = subprocess.check_output(args, text=True).splitlines()
         digest = bytes.fromhex(lines[0].removeprefix("sha3-512 "))
-        colour = visual_block(digest, profile, 3)[0]
-        width = (grid + 1) // 2
-        bits = int.from_bytes(visual_block(digest, profile, 2), "little")
-        raw = f"{bits:0512b}"[::-1][:grid * width]
+        colour = visual_block(digest, profile, symmetry, 3)[0]
+        width = (grid + 1) // 2 if symmetry == 1 else grid
+        height = (grid + 1) // 2 if symmetry == 2 else grid
+        blocks = visual_block(digest, profile, symmetry, 2)
+        if width * height > 512:
+            blocks += visual_block(digest, profile, symmetry, 2, 1)
+        raw = "".join(f"{byte:08b}"[::-1] for byte in blocks)[:width * height]
         if "1" not in raw:
             centre = (grid // 2) * width + grid // 2
             raw = raw[:centre] + "1" + raw[centre + 1:]
-        fixtures.append(f"{value} {grid} {colour} {raw}")
+        fixtures.append(f"{value} {grid} {symmetry} {count} {colour} {raw}")
         observed.append(lines)
 
     results = subprocess.check_output(
         [lake, "env", "lean", "--run", "Compare.lean"],
         input="\n".join(fixtures) + "\n", text=True
     ).splitlines()
-    for (value, profile, grid), lines, result in zip(cases(), observed, results, strict=True):
+    for (value, profile, grid, symmetry, count), lines, result in zip(
+        cases(), observed, results, strict=True
+    ):
         frame, index, cells = result.rsplit(" ", 2)
         digest = sha3_512(b"identicons\0\1\1\1" + bytes(json.loads(frame))).hexdigest()
         theme = "light" if int(value) % 2 == 0 else "dark"
@@ -79,7 +93,10 @@ def main(binary):
         pixels = cells.translate(str.maketrans("01", ".#"))
         rows = [pixels[i:i + grid] for i in range(0, len(pixels), grid)]
         if lines != [f"sha3-512 {digest}", f"color  #{rgb}", "grid", *rows]:
-            raise SystemExit(f"model disagreement at ID {value}, profile {profile}")
+            raise SystemExit(
+                f"model disagreement at ID {value}, profile {profile}, "
+                f"symmetry {symmetry}, palette size {count}"
+            )
     print(f"{len(results)} CLI/model comparisons passed")
 
 
