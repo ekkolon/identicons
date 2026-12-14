@@ -37,7 +37,7 @@ The seeds `alice` and `bob`, rendered using the default configuration.
 Requires Rust 1.85 or later. This prerelease must be selected explicitly.
 
 ```sh
-cargo add identicons@=0.2.0-alpha.1 --features png
+cargo add identicons@=0.2.0-alpha.2 --features png
 ```
 
 Generate a PNG from a seed:
@@ -73,7 +73,7 @@ The [`identicons-cli`](https://crates.io/crates/identicons-cli) crate
 provides the `identicon` executable.
 
 ```sh
-cargo install identicons-cli --version '=0.2.0-alpha.1' --locked
+cargo install identicons-cli --version '=0.2.0-alpha.2' --locked
 identicon --seed alice -o alice.png
 ```
 

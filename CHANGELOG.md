@@ -1,5 +1,10 @@
 # Changelog
 
+## 0.2.0-alpha.2
+
+Qualify automated publication through crates.io Trusted Publishing.
+The library API, CLI behaviour and V1 format are unchanged from alpha.1.
+
 ## 0.2.0-alpha.1
 
 Initial prerelease for package and publication qualification. The V1 format
