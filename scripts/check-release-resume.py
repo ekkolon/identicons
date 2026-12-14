@@ -34,8 +34,10 @@ def validate(run, jobs, artifacts, commit, tag):
             or run.get("path", "").split("@", 1)[0] != ".github/workflows/publish.yml"
             or run.get("status") != "completed"):
         raise ValueError("recovery run is not a completed publication run for this tag")
-    if not REQUIRED <= {j["name"] for j in jobs if j.get("conclusion") == "success"}:
-        raise ValueError("recovery run has not passed all qualification jobs")
+    for name in REQUIRED:
+        matching = [j for j in jobs if j["name"] == name]
+        if len(matching) != 1 or matching[0].get("conclusion") != "success":
+            raise ValueError(f"recovery run did not uniquely pass qualification job: {name}")
     matching = [a for a in artifacts if a["name"] == "release-candidate"
                 and a.get("expired") is False]
     if len(matching) != 1:

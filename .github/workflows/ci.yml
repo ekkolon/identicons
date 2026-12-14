@@ -91,6 +91,7 @@ jobs:
       - run: python3 scripts/generate-vectors.py --check
       - run: python3 scripts/check-docs.py
       - run: python3 scripts/test-benchmark-comparison.py
+      - run: python3 scripts/test-release-engineering.py
       - uses: DavidAnson/markdownlint-cli2-action@3ce8f712b5d8f31acd8e201be6d97e3d2bb23eb7 # v25.1.0
         with:
           globs: |
@@ -105,13 +106,17 @@ jobs:
         env: { RUSTDOCFLAGS: "-D warnings" }
       - name: Verify both packages with an unpublished CI-only version
         run: |
+          rustup toolchain install 1.100.1 --profile minimal
           git worktree add --detach "$RUNNER_TEMP/package-ci" HEAD
           cd "$RUNNER_TEMP/package-ci"
           python3 scripts/prepare-release.py "0.0.0-alpha.$GITHUB_RUN_ID" --ci
-          cargo package --workspace --locked --all-features --allow-dirty
+          cargo +1.100.1 package --workspace --locked --all-features --allow-dirty --registry crates-io
           python3 scripts/check-packages.py
           python3 scripts/check-release-version.py
-          cargo publish --workspace --locked --all-features --dry-run --allow-dirty --registry crates-io
+          python3 scripts/release_artifacts.py qualify "$RUNNER_TEMP/ci-package-evidence"
+          cargo +1.100.1 publish --workspace --locked --all-features --dry-run --allow-dirty --registry crates-io
+          (cd target/package && sha256sum --check "$RUNNER_TEMP/ci-package-evidence/SHA256SUMS")
+          EVIDENCE_RUN_ID="$GITHUB_RUN_ID" python3 -c 'import sys; sys.path.insert(0, "scripts"); from pathlib import Path; from release_artifacts import load_evidence; load_evidence(Path(sys.argv[1]))' "$RUNNER_TEMP/ci-package-evidence"
       - name: Install the packaged CLI outside the workspace
         working-directory: ${{ runner.temp }}/package-ci
         run: bash scripts/check-installed-cli.sh

@@ -4,7 +4,7 @@ import argparse
 import re
 from collections import defaultdict
 
-from release_common import ROOT, check_version, git, require_clean, version_key
+from release_common import ROOT, check_version, git, release_notes, require_clean, version_key
 
 FILES = (
     "Cargo.toml", "cli/Cargo.toml", "fuzz/Cargo.toml", "Cargo.lock",
@@ -30,9 +30,9 @@ def escape_markdown(text):
     return re.sub(r"([\\\x60*_\[\]<>])", r"\\\1", text)
 
 
-def changelog(subjects):
+def changelog(commits):
     groups = defaultdict(list)
-    for subject in subjects:
+    for subject, body in commits:
         if subject.startswith("chore(release):"):
             continue
         match = CONVENTIONAL.fullmatch(subject)
@@ -41,6 +41,7 @@ def changelog(subjects):
         )
         if kind not in dict(GROUPS):
             kind = "other"
+        breaking = breaking or re.search(r"^BREAKING[ -]CHANGE: .+", body, re.MULTILINE)
         item = ("**Breaking:** " if breaking else "") + escape_markdown(description)
         if item not in groups[kind]:
             groups[kind].append(item)
@@ -48,6 +49,29 @@ def changelog(subjects):
         "### " + title + "\n\n" + "\n".join("- " + item for item in groups[kind])
         for kind, title in GROUPS if groups[kind]
     ) or "No implementation changes since the previous release."
+
+
+def promoted_notes(root, version, tags):
+    if "-" in version:
+        return ""
+    earlier = []
+    for tag in tags:
+        candidate = tag[1:]
+        if candidate.startswith(version + "-"):
+            version_key(candidate)
+            earlier.append(candidate)
+    if not earlier:
+        return ""
+    sections = ["### Included prereleases"]
+    for candidate in sorted(earlier, key=version_key):
+        notes = release_notes(candidate, root).rstrip()
+        # Prefix copied headings to avoid duplicates in the full changelog.
+        notes = re.sub(
+            r"^#{3,6} (.+)$", lambda m: f"##### {candidate}: {m[1]}",
+            notes, flags=re.MULTILINE,
+        )
+        sections.append(f"#### {candidate}\n\n{notes}")
+    return "\n\n" + "\n\n".join(sections)
 
 
 def prepare(root, version, ci=False):
@@ -73,9 +97,14 @@ def prepare(root, version, ci=False):
         ]
         if len(previous) != 1:
             raise ValueError("current version must have an ancestor release tag")
-        subjects = git("log", "--first-parent", "--format=%s",
-                       previous[0] + "..HEAD", root=root).splitlines()
-        notes = changelog(subjects)
+        history = git("log", "--first-parent", "-z", "--format=%s%x00%b",
+                      previous[0] + "..HEAD", root=root)
+        fields = history.rstrip("\0").split("\0") if history else []
+        if len(fields) % 2:
+            # Empty last commit body is represented by an empty field.
+            fields.append("")
+        notes = changelog(zip(fields[::2], fields[1::2]))
+        notes += promoted_notes(root, version, tags)
     else:
         notes = "Temporary package qualification version. Never publish."
     contents = {p: (root / p).read_text(encoding="utf-8") for p in FILES}
