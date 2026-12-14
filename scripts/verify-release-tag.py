@@ -47,8 +47,9 @@ def verify(tag, key_file, root=ROOT, signers=SIGNERS):
         valid = [s for s in statuses if s and s[0] == "VALIDSIG"]
         rejected = {"BADSIG", "ERRSIG", "EXPSIG", "EXPKEYSIG", "REVKEYSIG",
                     "KEYEXPIRED", "SIGEXPIRED", "NO_PUBKEY"}
-        if (result.returncode or len(valid) != 1 or len(valid[0]) < 2
+        if (result.returncode or len(valid) != 1 or len(valid[0]) < 10
                 or valid[0][1].upper() not in signers
+                or valid[0][8] not in {"8", "9", "10"}
                 or any(s and s[0] in rejected for s in statuses)):
             raise ValueError("release signature is invalid or signer is not authorized")
         print(f"Verified {tag} at {head} with {valid[0][1]}")

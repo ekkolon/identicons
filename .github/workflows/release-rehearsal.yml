@@ -1,0 +1,37 @@
+name: release recovery rehearsal
+on:
+  workflow_dispatch:
+    inputs:
+      tag:
+        description: Existing signed release to repackage and compare (no publication)
+        type: string
+        required: true
+  push:
+    paths:
+      - '.github/workflows/release-rehearsal.yml'
+
+permissions:
+  contents: read
+
+jobs:
+  rehearsal:
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@df4cb1c069e1874edd31b4311f1884172cec0e10
+        with:
+          persist-credentials: false
+          fetch-depth: 0
+        env: { GIT_DEFAULT_HASH: sha256 }
+      - uses: dtolnay/rust-toolchain@d915a31d3cb64096b97269d1c7dd6373c82e7d31
+        with: { toolchain: "1.100.1" }
+      - name: Verify the real signed release and repackage its sources
+        env:
+          REQUESTED_TAG: ${{ inputs.tag }}
+        run: |
+          set -euo pipefail
+          tag="v0.2.0-alpha.2"
+          if [[ -n "$REQUESTED_TAG" ]]; then
+            tag="$REQUESTED_TAG"
+          fi
+          python3 scripts/rehearse-release.py "$tag" "$RUNNER_TEMP/published-reference"
