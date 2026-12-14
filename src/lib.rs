@@ -27,14 +27,14 @@ mod visual;
 #[doc(inline)]
 pub use identity::{IdentityDigest, IdentityHasher, ParseIdentityError, SeedLengthError};
 #[doc(inline)]
-pub use render::{Layout, LayoutError, RenderError, Renderer};
+pub use render::{Layout, LayoutError, LayoutErrorKind, RenderError, RenderErrorKind, Renderer};
 #[cfg(feature = "png")]
 #[doc(inline)]
-pub use render::{PngCompression, PngError, PngFormat, PngOptions};
+pub use render::{PngCompression, PngError, PngErrorKind, PngFormat, PngOptions};
 #[doc(inline)]
 pub use visual::{
-    Identicon, Palette, PaletteError, Pattern, Symmetry, VisualCapacity, VisualConfig,
-    VisualProfile,
+    Identicon, Palette, PaletteError, PaletteErrorKind, Pattern, Symmetry, VisualCapacity,
+    VisualConfig, VisualProfile,
 };
 
 const DEFAULT_EDGE: u32 = 420;
