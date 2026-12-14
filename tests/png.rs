@@ -203,3 +203,25 @@ fn readme_avatars_match_v1_default_pixels() {
         );
     }
 }
+
+#[test]
+fn explicit_default_layout_options_and_srgb_metadata() {
+    use identicons::{PngCompression, PngFormat, PngOptions};
+
+    let icon = Identicon::from_seed(b"alice");
+    for format in [PngFormat::Rgb8, PngFormat::Indexed1] {
+        let options = PngOptions::new(format, PngCompression::Compact);
+        let collected = icon.to_png_with_options(options).unwrap();
+        let mut streamed = Vec::new();
+        icon.write_png_with_options(&mut streamed, options).unwrap();
+        assert_eq!(collected, streamed);
+        let mut decoder = png::Decoder::new(std::io::Cursor::new(collected));
+        decoder.set_transformations(png::Transformations::EXPAND);
+        let mut reader = decoder.read_info().unwrap();
+        assert!(reader.info().srgb.is_some());
+        let renderer = Renderer::with_default_layout(&icon);
+        let mut pixels = vec![0; renderer.rgb_len()];
+        reader.next_frame(&mut pixels).unwrap();
+        assert_eq!(pixels, renderer.render_rgb().unwrap());
+    }
+}

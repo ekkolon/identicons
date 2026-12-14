@@ -41,6 +41,8 @@ Apache License, Version 2.0, at your option.
   SVG formatting and streaming PNG output. PNG supports RGB8 and one-bit
   indexed colour with fast or compact compression.
 - Added `kind()` to streaming seed length, palette, layout, rendering and PNG errors.
+- Expose explicit PNG encoding options on both the renderer and identicon.
+  Declare sRGB metadata in encoded PNGs without changing decoded pixels.
 - Collect PNG output with fallible buffer growth; encoder-internal
   allocations may still be infallible.
 
