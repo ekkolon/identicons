@@ -10,9 +10,50 @@ import statistics
 import subprocess
 from collections import Counter
 from pathlib import Path
+from runpy import run_path
 
 SIZES = (16, 24, 32, 48, 64, 128)
 PROFILES = ("avatar", "dense")
+
+
+def differential(binary):
+    """Check all six mappings, including the second dense block and binary inputs."""
+    here = Path(__file__).parent
+    model = run_path(str(here / "generate-vectors.py"))
+    palette = run_path(str(here / "generate-palette.py"))["generate"]
+    namespace = "visual-review-v1"
+    for profile_id, profile in enumerate(PROFILES, 1):
+        for axis, symmetry in enumerate(("horizontal", "vertical", "none"), 1):
+            for dark, theme in enumerate(("light", "dark")):
+                colors = palette(24 if dark else 240)
+                for size in (0, 1, 71, 72, 73, 255, 1024):
+                    seed = bytes(i % 256 for i in range(size))
+                    args = [str(binary), "--stdin-bytes", str(size), "--namespace", namespace,
+                            "--profile", profile, "--symmetry", symmetry, "--theme", theme,
+                            "--size", "32", "--info-json"]
+                    actual = json.loads(subprocess.check_output(args, input=seed))
+                    expected = model["visual"](profile_id, axis, dark, 32, 2, colors,
+                                               namespace=namespace.encode(), seed=seed)
+                    rows = [row.replace("1", "#").replace("0", ".") for row in expected["rows"]]
+                    if (actual["digest"] != model["identity"](namespace.encode(), seed).hex()
+                            or actual["grid"] != rows
+                            or actual["foreground"] != "#" + expected["foreground_rgb8"]
+                            or actual["background"] != "#" + expected["background_rgb8"]):
+                        raise ValueError(f"V1 mismatch: {profile}/{symmetry}/{theme}/{size}")
+
+
+def check_thumbnail(binary, profile, grid, edge):
+    pitch = closest_pitch(grid, edge)
+    margin = (edge - pitch * grid) // 2
+    command = [str(binary), "42", "--profile", profile, "--size", str(edge), "-o", "-"]
+    image = subprocess.check_output([*command, "--thumbnail"])
+    if image != subprocess.check_output([*command, "--margin", str(margin)]):
+        raise ValueError(f"Thumbnail geometry mismatch: {profile}/{edge}")
+
+
+def closest_pitch(grid, edge):
+    # Enumerate candidates independently of the Rust rounding arithmetic.
+    return min(range(1, edge // grid + 1), key=lambda p: (abs(7 * grid * p - 6 * edge), -p))
 
 
 def grid_samples(binary, profile, count):
@@ -28,10 +69,12 @@ def grid_samples(binary, profile, count):
         yield metadata["grid"]
 
 
-def mapping(grid, edge, scaled, circular):
+def mapping(grid, edge, scaled, circular, thumbnail=False):
     source_edge = 420 if scaled else edge
     margin = min(source_edge // 14, (source_edge - grid) // 2)
     pitch = (source_edge - 2 * margin) // grid
+    if thumbnail:
+        pitch = closest_pitch(grid, edge)
     origin = (source_edge - grid * pitch) // 2
     positions = []
     visible = 0
@@ -56,9 +99,59 @@ def shape(rows, positions):
     return int.from_bytes(packed, "little")
 
 
-def assess(grids, edge, scaled, circular):
-    positions, visible = mapping(len(grids[0]), edge, scaled, circular)
+def box_filter(grid, edge, circular):
+    """Exact area weights from a 420px source, in units of 1/edge per axis."""
+    pitch = 360 // grid
+    origin = (420 - grid * pitch) // 2
+    axis = []
+    for pixel in range(edge):
+        weights = []
+        for cell in range(grid):
+            start = (origin + cell * pitch) * edge
+            overlap = min((pixel + 1) * 420, start + pitch * edge) - max(pixel * 420, start)
+            if overlap > 0:
+                weights.append((cell, overlap))
+        axis.append(weights)
+    return [
+        [(y, x, wx * wy) for y, wy in ys for x, wx in xs]
+        for j, ys in enumerate(axis) for i, xs in enumerate(axis)
+        if not circular or (2 * i + 1 - edge) ** 2 + (2 * j + 1 - edge) ** 2 <= edge ** 2
+    ]
+
+
+def threshold(rows, weights):
+    packed = bytearray((len(weights) + 7) // 8)
+    for i, pixel in enumerate(weights):
+        ink = sum(area for y, x, area in pixel if rows[y][x] == "#")
+        if ink * 2 >= 420 ** 2:
+            packed[i // 8] |= 1 << (i % 8)
+    return int.from_bytes(packed, "little")
+
+
+def components(rows):
+    """Count four-connected foreground regions before scaling or clipping."""
+    cells = {(x, y) for y, row in enumerate(rows) for x, bit in enumerate(row) if bit == "#"}
+    count = 0
+    while cells:
+        stack = [cells.pop()]
+        count += 1
+        while stack:
+            x, y = stack.pop()
+            for neighbor in ((x - 1, y), (x + 1, y), (x, y - 1), (x, y + 1)):
+                if neighbor in cells:
+                    cells.remove(neighbor)
+                    stack.append(neighbor)
+    return count
+
+
+def assess(grids, edge, scaled, circular, thumbnail=False):
+    positions, visible = mapping(len(grids[0]), edge, scaled, circular, thumbnail)
     shapes = [shape(rows, positions) for rows in grids]
+    return distances(shapes, visible, edge, circular, len(positions) / visible,
+                     "scaled-from-420-nearest" if scaled else ("thumbnail" if thumbnail else "native"))
+
+
+def distances(shapes, visible, edge, circular, coverage, mode):
     counts = Counter(shapes)
     nearest = [visible] * len(shapes)
     for i, first in enumerate(shapes):
@@ -67,9 +160,14 @@ def assess(grids, edge, scaled, circular):
             nearest[i] = min(nearest[i], distance)
             nearest[j] = min(nearest[j], distance)
     ordered = sorted(nearest)
+    occupancy = [value.bit_count() / visible for value in shapes]
     return {
         "edge": edge,
-        "mode": "scaled-from-420-nearest" if scaled else "native",
+        "mode": mode,
+        "grid_coverage": round(coverage, 6),
+        "median_ink_coverage": round(statistics.median(occupancy), 6),
+        "min_ink_coverage": round(min(occupancy), 6),
+        "max_ink_coverage": round(max(occupancy), 6),
         "clip": "circle" if circular else "square",
         "visible_pixels": visible,
         "duplicate_shape_pairs": sum(n * (n - 1) // 2 for n in counts.values()),
@@ -88,16 +186,35 @@ def main():
     if not 2 <= args.samples <= 4096:
         parser.error("--samples must be in 2..4096")
     binary = args.binary.resolve(strict=True)
+    differential(binary)
     for profile in PROFILES:
         grids = list(grid_samples(binary, profile, args.samples))
         grid = len(grids[0])
+        regions = [components(rows) for rows in grids]
+        summary = {"profile": profile, "samples": args.samples,
+                   "median_grid_components": statistics.median(regions)}
         for edge in SIZES:
-            for scaled in (False, True):
+            if edge >= grid:
+                check_thumbnail(binary, profile, grid, edge)
+            if edge <= 32:
+                for circular in (False, True):
+                    weights = box_filter(grid, edge, circular)
+                    masks = [threshold(rows, weights) for rows in grids]
+                    coverage = sum(w for pixel in weights for _, _, w in pixel) / (420 ** 2 * len(weights))
+                    result = distances(masks, len(weights), edge, circular, coverage, "box-420-threshold")
+                    emit(summary, result)
+            for scaled, thumbnail in ((False, False), (False, True), (True, False)):
                 if not scaled and edge < grid:
                     continue
                 for circular in (False, True):
-                    result = assess(grids, edge, scaled, circular)
-                    print(json.dumps({"profile": profile, "samples": args.samples, **result}), flush=True)
+                    result = assess(grids, edge, scaled, circular, thumbnail)
+                    emit(summary, result)
+
+
+def emit(summary, result):
+    print(json.dumps({**summary, **result}), flush=True)
+    if summary["samples"] == 256 and (result["empty_shapes"] or result["duplicate_shape_pairs"]):
+        raise ValueError(f"Fixed corpus lost a shape: {summary} {result}")
 
 
 if __name__ == "__main__":

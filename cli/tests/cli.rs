@@ -626,5 +626,5 @@ fn thumbnail_matches_explicit_geometry_and_rejects_conflicting_margins() {
     assert_ne!(thumbnail.stdout, render(&[]).stdout);
     let conflict = render(&["--thumbnail", "--margin", "1"]);
     assert_eq!(conflict.status.code(), Some(2));
-    assert!(conflict.stdout.is_empty());
+    assert_eq!(conflict.stdout, [] as [u8; 0]);
 }

@@ -19,11 +19,12 @@ VISUAL_NAMESPACE = b"example.test"
 VISUAL_SEED = b"\0alice\xff"
 
 
-def visual(profile, symmetry, dark, edge, margin, colors):
+def visual(profile, symmetry, dark, edge, margin, colors, *,
+           namespace=VISUAL_NAMESPACE, seed=VISUAL_SEED):
     grid = {1: 15, 2: 27}[profile]
     height = (grid + 1) // 2 if symmetry == 2 else grid
     width = (grid + 1) // 2 if symmetry == 1 else grid
-    digest = identity(VISUAL_NAMESPACE, VISUAL_SEED)
+    digest = identity(namespace, seed)
 
     def block(domain, counter):
         return sha3_512(
