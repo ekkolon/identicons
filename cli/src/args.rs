@@ -49,6 +49,7 @@ pub(super) struct Options {
     pub(super) namespace: Option<String>,
     pub(super) edge: Option<u32>,
     pub(super) margin: Option<u32>,
+    pub(super) thumbnail: bool,
 }
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
@@ -167,6 +168,10 @@ struct Cli {
     #[arg(long, value_name = "PX")]
     size: Option<u32>,
 
+    /// Round cell widths to the nearest pixel, allowing a smaller border.
+    #[arg(long, conflicts_with = "margin")]
+    thumbnail: bool,
+
     /// Minimum margin in pixels (scaled by default).
     #[arg(long, value_name = "PX")]
     margin: Option<u32>,
@@ -249,6 +254,7 @@ pub(super) fn parse(args: impl Iterator<Item = OsString>) -> Result<Args, clap::
             namespace: cli.namespace,
             edge: cli.size,
             margin: cli.margin,
+            thumbnail: cli.thumbnail,
         },
     })
 }

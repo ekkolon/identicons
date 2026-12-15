@@ -32,6 +32,7 @@ fn prepare(args: &Args) -> Result<(VisualConfig<'_>, Layout), String> {
     let edge = options.edge.unwrap_or_else(|| Layout::default().edge());
     let layout = match options.margin {
         Some(margin) => Layout::new(edge, margin),
+        None if options.thumbnail => Layout::for_thumbnail(edge, profile),
         None => Layout::for_profile(edge, profile),
     }
     .map_err(|err| err.to_string())?;

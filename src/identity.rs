@@ -9,7 +9,8 @@ const DIGEST_BYTES: usize = 64;
 /// A complete SHA3-512 digest under the identicons identity v1 specification.
 ///
 /// Digest equality compares all 64 bytes. A public digest does not authenticate
-/// its producer or conceal guessable input.
+/// its producer or conceal guessable input. Debug output redacts the digest.
+/// Use `Display` or [`Self::to_hex`] only when disclosure is intentional.
 #[derive(Clone, Copy, PartialEq, Eq, Hash)]
 pub struct IdentityDigest([u8; DIGEST_BYTES]);
 
@@ -103,7 +104,7 @@ impl fmt::Display for IdentityDigest {
 
 impl fmt::Debug for IdentityDigest {
     fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
-        write!(f, "IdentityDigest({self})")
+        f.write_str("IdentityDigest([redacted])")
     }
 }
 

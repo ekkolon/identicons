@@ -443,3 +443,34 @@ fn packed_indices_match_rgb_and_preserve_padding() {
         }
     }
 }
+
+#[test]
+fn thumbnail_grid_minimizes_distance_to_preferred_width() {
+    for profile in [VisualProfile::AvatarV1, VisualProfile::DenseV1] {
+        let grid = u32::try_from(profile.grid()).unwrap();
+        for edge in [0, grid - 1, Layout::MAX_EDGE + 1, u32::MAX] {
+            assert!(Layout::for_thumbnail(edge, profile).is_err());
+        }
+        for edge in grid..=Layout::MAX_EDGE {
+            let layout = Layout::for_thumbnail(edge, profile).unwrap();
+            let pitch = (edge - 2 * layout.margin()) / grid;
+            let error = |p: u32| (7 * grid * p).abs_diff(6 * edge);
+            assert!((1..=edge / grid).contains(&pitch));
+            assert_eq!(layout.margin(), (edge - pitch * grid) / 2);
+            assert!(pitch == 1 || error(pitch) <= error(pitch - 1));
+            assert!(pitch == edge / grid || error(pitch) <= error(pitch + 1));
+        }
+    }
+    let profile = VisualProfile::AvatarV1;
+    assert_eq!(Layout::for_profile(32, profile), Layout::new(32, 2));
+    assert_eq!(Layout::for_thumbnail(32, profile), Layout::new(32, 1));
+}
+
+#[test]
+fn debug_redacts_identity_even_in_nested_values() {
+    let icon = Identicon::from_seed(b"private");
+    let digest = icon.identity();
+    assert_eq!(format!("{digest:?}"), "IdentityDigest([redacted])");
+    assert!(!format!("{icon:#?}").contains(&digest.to_string()));
+    assert_eq!(digest.to_string().parse(), Ok(*digest));
+}

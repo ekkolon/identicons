@@ -64,6 +64,28 @@ impl Layout {
         )
     }
 
+    /// Fit a thumbnail by rounding the ideal cell width to the nearest pixel.
+    ///
+    /// The grid targets six sevenths of the edge, as in the default layout.
+    /// Unlike [`Self::for_profile`], this can shrink the border to zero.
+    /// For example, a 32-pixel avatar uses two-pixel cells and a one-pixel
+    /// border. Use [`Self::new`] when a minimum border is required.
+    ///
+    /// # Errors
+    ///
+    /// Returns an error if the edge is unsupported or the grid cannot fit.
+    pub fn for_thumbnail(edge: u32, profile: VisualProfile) -> Result<Self, LayoutError> {
+        let layout = Self::new(edge, 0)?;
+        layout.validate_for(profile)?;
+        let grid =
+            u32::try_from(profile.grid()).map_err(|_| LayoutError(LayoutErrorKind::BufferSize))?;
+        // Validated edges are at most 8192. Clamp before subtracting so
+        // rounding up can never push the outer cells beyond the canvas.
+        let divisor = 7 * grid;
+        let pitch = ((6 * edge + divisor / 2) / divisor).clamp(1, edge / grid);
+        Self::new(edge, (edge - pitch * grid) / 2)
+    }
+
     /// Check that the selected profile fits before deriving an identity.
     ///
     /// # Errors
