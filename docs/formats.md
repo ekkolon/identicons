@@ -134,6 +134,13 @@ x      = origin + column * pitch
 y      = origin + row * pitch
 ```
 
+The optional `Layout::for_thumbnail` selects a margin before applying the
+same raster rules. Choose the integer pitch closest to `6 * E / (7 * G)`,
+rounding ties up. Clamp it to the range from 1 through `floor(E / G)`.
+Set `M = floor((E - G * pitch) / 2)`. The border may be zero. For
+`AvatarV1` at 32 pixels this gives a one-pixel margin and a 30-pixel grid.
+The default layout and `Layout::for_profile` are unchanged.
+
 Start with the background. For each filled cell, paint a square of
 `pitch` pixels per side with its top left pixel at `(x, y)`. Any odd
 pixel left over goes to the bottom and right margins.

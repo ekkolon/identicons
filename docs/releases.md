@@ -142,6 +142,14 @@ in the original workflow run:
 gh run rerun <run-id> --failed
 ```
 
+GitHub may take a few seconds to expose a new release attestation.
+The finalizer retries only the missing-attestation message for the
+expected tag, with up to 60 seconds of cumulative delay. Other errors
+stop verification immediately. If indexing takes longer, inspect the
+release and retry the failed finalizer on the original run. Keep the
+signed tag and all published assets in place. Investigate signature
+and checksum failures before retrying.
+
 If a fresh dispatch is necessary, supply the original completed
 qualification run ID for the same signed tag. This also lets you reuse a
 successful qualification-only run without repeating its tests:

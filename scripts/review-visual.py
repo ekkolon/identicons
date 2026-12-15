@@ -1,7 +1,7 @@
 """Measure shape similarity after native rendering, scaling and circular clipping.
 
 These are deterministic binary-shape proxies, not perceptual or human-recognition
-measurements. Nearest-neighbor distances ignore colour and antialiasing.
+measurements. Distances use binary masks and ignore colour. Box filtering is thresholded.
 """
 
 import argparse
@@ -14,6 +14,24 @@ from runpy import run_path
 
 SIZES = (16, 24, 32, 48, 64, 128)
 PROFILES = ("avatar", "dense")
+
+
+def validate_metrics():
+    """Check the measurement code against shapes with known areas and topology."""
+    if components(["#.", ".#"]) != 2 or components(["##", ".#"]) != 1:
+        raise ValueError("Component counting must use four-connected neighbours")
+    for grid in (15, 27):
+        for edge in (16, 24, 32):
+            weights = box_filter(grid, edge, False)
+            area = sum(w for pixel in weights for _, _, w in pixel)
+            if area != (grid * (360 // grid) * edge) ** 2:
+                raise ValueError("Box filter lost foreground area")
+            if any(sum(w for _, _, w in pixel) > 420 ** 2 for pixel in weights):
+                raise ValueError("Overlapping box-filter contributions")
+    if threshold(["#"], [[(0, 0, 88200)], [(0, 0, 88199)]]) != 1:
+        raise ValueError("Box filter must include exactly half-covered pixels")
+    if distances([0, 1, 1], 1, 1, False, 1, "test")["duplicate_shape_pairs"] != 1:
+        raise ValueError("Incorrect duplicate pair count")
 
 
 def differential(binary):
@@ -186,6 +204,7 @@ def main():
     if not 2 <= args.samples <= 4096:
         parser.error("--samples must be in 2..4096")
     binary = args.binary.resolve(strict=True)
+    validate_metrics()
     differential(binary)
     for profile in PROFILES:
         grids = list(grid_samples(binary, profile, args.samples))

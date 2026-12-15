@@ -64,6 +64,7 @@ identicon --seed alice --profile dense --theme dark --size 128 -o dense.png
 | `--symmetry` | `horizontal` (left to right), `vertical` (top to bottom) or `none` | `horizontal` |
 | `--theme` | `light` or `dark` | `light` |
 | `--size` | Square edge in pixels, up to 8,192 | `420` |
+| `--thumbnail` | Round the cell size to the nearest pixel | Off |
 | `--margin` | Minimum border on each side, in pixels | Scaled to fit |
 | `--foreground` | Comma-separated RGB hex colours | Theme palette |
 | `--background` | One RGB hex colour | Theme background |
@@ -79,6 +80,16 @@ requested. For a 32-pixel avatar with larger cells, set a one-pixel margin:
 
 ```sh
 identicon --seed alice --size 32 --margin 1 -o small-avatar.png
+```
+
+In builds newer than 0.2.0, `--thumbnail` chooses the closest whole
+cell size to the default proportions. It can reduce the border to zero.
+Use it instead of `--margin` when generating a range of small sizes.
+At 32 pixels the following command gives the same result as the example
+above.
+
+```sh
+identicon --seed alice --size 32 --thumbnail -o thumbnail.png
 ```
 
 A custom palette takes 1, 2, 4, 8, 16, 32 or 64 distinct foreground

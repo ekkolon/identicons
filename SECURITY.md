@@ -43,10 +43,16 @@ Anyone who knows the namespace can try likely seeds and compare the
 resulting digest or avatar. Prefer an opaque, randomly assigned identifier
 to an email address, username or other predictable personal data.
 
+Treat namespaces as public labels. Keep application secrets out of them.
 Use separate namespaces for different kinds of identifiers. In the same
 namespace, the number `42` and the text `42` intentionally have the same
 digest. If a seed combines several fields, encode their boundaries
 unambiguously before passing it to the library.
+
+Starting with the first release after 0.2.0, `Debug` redacts
+`IdentityDigest`, including inside `Identicon`. Explicit formatting with
+`Display`, raw bytes and hex conversions still disclose the identifier.
+Avoid logging the avatar itself when it could link records.
 
 The CLI can expose arguments through shell history and process listings.
 `--info` and `--info-json` print the full digest, so consider what your logs retain.
@@ -58,7 +64,10 @@ The CLI can expose arguments through shell history and process listings.
   input requires a declared length and EOF; a stalled producer can still
   block the process.
 - Choose an image size budget. At the maximum edge of 8,192 pixels, a
-  full RGB8 buffer needs 192 MiB; opaque RGBA8 needs 256 MiB.
+  packed indexed buffer needs 8 MiB, RGB8 needs 192 MiB and opaque
+  RGBA8 needs 256 MiB. Four concurrent full RGBA8 renders alone can
+  consume 1 GiB. Enforce an edge limit before allocating. Account for
+  row padding, output buffers and concurrent encoders separately.
   One RGB8 row needs 24 KiB. Streaming
   PNG also requires memory for the encoder and destination. The library
   reserves its scanline and collected PNG output fallibly, but the encoder

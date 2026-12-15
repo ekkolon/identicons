@@ -179,21 +179,32 @@ displayed cells, including reflections. For the first 4,096 seeds the
 test compares each grid with up to 64 preceding grids. The minimum
 only covers those pairs and does not measure human recognition.
 
-The visual review samples 256 fixed numeric identities per profile from the
-CLI. It measures all-pairs binary-shape distances at 16–128 pixels for native
-layouts and nearest-centre scaling from 420 pixels, with square and circular
-clipping. The report includes duplicate shape pairs, empty shapes and nearest
-neighbour distance quantiles. It does not model colour, antialiasing, device
-rendering or human recognition. Native dense layouts below 27 pixels are
-excluded because they cannot preserve every cell.
+The visual review checks 84 binary inputs and configurations against
+the Python reference. It compares digests, grid rows and both colours
+across two profiles, three symmetries and both built-in themes.
+It also compares thumbnail PNGs with explicit margins chosen by
+enumerating all legal integer cell widths.
 
-The first run found no duplicate or empty shapes across its 44 scenarios.
-The 32-pixel native AvatarV1 layout nevertheless uses only a 15 × 15 pixel
-cell area with the default scaled minimum margin of two pixels. Reducing
-the minimum margin to one pixel makes room for 2 × 2 pixel cells and a
-30 × 30 pixel cell area. Choose the smaller margin explicitly when a
-large visual footprint matters more than a proportional border. This
-preserves the V1 default layout and does not change the pattern or palette.
+For each profile the review samples 256 fixed numeric identities.
+The 76 scenarios combine square and circular crops with native layouts,
+thumbnail layouts and nearest-neighbour scaling from 420 pixels.
+For 16, 24 and 32 pixels it also computes exact box-filter coverage from
+420 pixels and marks pixels with at least half foreground coverage.
+Native layouts require at least one pixel per cell.
+
+The default corpus fails on an empty or duplicate binary shape. The
+report records four-connected foreground components in the original
+grid, the visible area covered by the grid and by ink, and nearest
+neighbour distances as a fraction of visible pixels. The shape metrics
+ignore colour. A thresholded mask cannot predict human recognition.
+
+| Square AvatarV1 at 32 pixels | Grid coverage | Median ink coverage | Median nearest distance |
+| --- | ---: | ---: | ---: |
+| Proportional margin | 21.97% | 10.94% | 8.11% |
+| Thumbnail | 87.89% | 43.75% | 32.42% |
+
+Doubling the cell width multiplies each differing cell's area by four.
+The gain in pixel distance does not add independent pattern bits.
 Use the [collision model](formats.md#collision-model) for exact-match
 probabilities under its stated assumptions.
 
@@ -210,7 +221,8 @@ and 4:1 on light, and 3.4:1 and 4:1 on dark.
 The [palette review](../scripts/review-palette.py) simulates protanopia,
 deuteranopia and tritanopia at full severity using the
 [Machado, Oliveira and Fernandes model](https://doi.org/10.1109/TVCG.2009.113).
-Some foregrounds become very close to one another even when they retain
+Extended qualification fails if any tested foreground falls below 3:1
+against its background under these simulations. Some foregrounds become very close to one another even when they retain
 contrast against the background.
 
 Inspect the images in `target/contact-sheets/` without rescaling them.
@@ -219,6 +231,23 @@ the 27-cell grid cannot fit the 16- or 24-pixel samples. No human
 recognition study has been conducted.
 
 ## Benchmarks
+
+To measure the installed CLI independently of workspace profile settings,
+run the following commands from the repository root.
+
+```sh
+cargo install identicons-cli --version '=0.2.0' --locked --root target/registry
+python3 scripts/benchmark-cli.py target/registry/bin/identicon
+cargo build --release --locked -p identicons-cli
+python3 scripts/benchmark-cli.py target/release/identicon
+```
+
+The performance workflow keeps 0.2.0 as a fixed registry baseline.
+Each report includes the binary hash, executable size, PNG size and
+median and 95th percentile latency over 31 launches after one warm-up.
+Timings include process startup and stdout transfer. Both PNG encodings
+and compression settings run at 32 and 420 pixels. Compare repeated
+runs on the same host. Source and build settings can both differ.
 
 ```sh
 cargo bench -p identicons --locked --features png,svg --bench operations

@@ -53,6 +53,11 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
 ```
 
 Use stable, opaque identifiers rather than sensitive personal data.
+For a 32-pixel avatar, `Layout::new(32, 1)` fits two pixels per cell
+with the default profile. The automatic proportional margin leaves room
+for one pixel per cell. For larger batches, reuse a caller-owned buffer
+or stream rows to keep peak memory bounded.
+
 For customization and rendering options, see the
 [API documentation](https://docs.rs/identicons).
 

@@ -59,6 +59,8 @@ def main():
             for color in simulated:
                 low, high = sorted(map(generator["luminance"], (color, background)))
                 contrasts.append((high + 0.05) / (low + 0.05))
+            if min(contrasts) < 3:
+                raise ValueError(f"{name}/{vision}: simulated contrast fell below 3:1")
             distances = [dist(a, b) for a, b in combinations(map(oklab, simulated), 2)]
             print(f"  {vision}: ΔE OK min={min(distances):.4f}, "
                   f"median={median(distances):.4f}; contrast {min(contrasts):.2f}–{max(contrasts):.2f}")
