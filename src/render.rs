@@ -326,8 +326,8 @@ impl<'a> Renderer<'a> {
         Self {
             icon,
             edge,
-            pitch,
             wide,
+            pitch,
             origin,
         }
     }
