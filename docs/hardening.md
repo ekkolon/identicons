@@ -29,8 +29,11 @@ The downstream job also tests fresh consumers of the packaged library on
 Rust 1.85 and stable, without using the workspace lockfile.
 CI treats rustdoc warnings as errors and lints the Markdown documentation.
 It checks repository-relative links, heading anchors and image references,
-runs every Rust example from the packaged README and checks the CLI's
-documented commands and JSON output.
+runs every Rust example from the packaged README and extracts the CLI
+commands from both READMEs. The CLI checks run in order in one temporary
+directory so repeated output paths fail. They verify PNG dimensions and
+encoding, equivalent inputs and layouts, SVG output and JSON metadata.
+Cargo installation commands are checked separately from these examples.
 
 | Change | Additional checks |
 | --- | --- |

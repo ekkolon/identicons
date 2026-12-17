@@ -6,20 +6,21 @@
 [![MSRV](https://img.shields.io/badge/MSRV-1.85-blue)](https://www.rust-lang.org)
 [![License](https://img.shields.io/badge/license-MIT%20OR%20Apache--2.0-blue)](#license)
 
-`identicons` generates deterministic avatars from bytes. Give it a stable
-account ID and you can recreate the same avatar anywhere, without storing
-images or calling an external service.
+`identicons` generates geometric avatars locally from account IDs, text or
+arbitrary bytes. The same seed, namespace and rendering settings reproduce
+the same pixels without an image store or a network request.
 
 [API reference](https://docs.rs/identicons) · [CLI guide](https://github.com/ekkolon/identicons/blob/main/cli/README.md) · [Format specification](https://github.com/ekkolon/identicons/blob/main/docs/formats.md) · [Changelog](https://github.com/ekkolon/identicons/blob/main/CHANGELOG.md)
 
 ## Example output
 
-The default configuration renders `alice` and `bob` on a mirrored 15 × 15 grid.
+The seeds `alice` and `bob` use the default 15 × 15 grid with left-to-right
+symmetry. Each image is 420 × 420 pixels, displayed here at 160 × 160.
 
 <!-- markdownlint-disable MD033 -->
 
-| `alice` | `bob` |
-| :---: | :---: |
+|                                 `alice`                                 |                                `bob`                                |
+| :---------------------------------------------------------------------: | :-----------------------------------------------------------------: |
 | <img src="docs/images/alice.png" alt="Identicon for alice" width="160"> | <img src="docs/images/bob.png" alt="Identicon for bob" width="160"> |
 
 <!-- markdownlint-enable MD033 -->
@@ -30,86 +31,113 @@ Requires Rust 1.85 or later.
 
 ### Rust library
 
-Add the library with PNG support.
+In a Rust project, enable PNG output.
 
 ```sh
 cargo add identicons --features png
 ```
 
-This example writes a 420 × 420 pixel avatar to `alice.png`.
+Save this as `src/main.rs` and run `cargo run`. The example creates
+`alice.png` in the working directory and fails if the file already exists.
 
 ```rust
+use std::fs::File;
+
 use identicons::Identicon;
 
 fn main() -> Result<(), Box<dyn std::error::Error>> {
     let avatar = Identicon::from_seed(b"alice");
-    std::fs::write("alice.png", avatar.to_png()?)?;
+    avatar.write_png(File::create_new("alice.png")?)?;
     Ok(())
 }
 ```
 
 ### Command-line interface
 
-You can also generate the same image from your terminal with the
-[CLI](https://crates.io/crates/identicons-cli). Choose a different filename
-if `alice.png` already exists.
+Install the [`identicons-cli`](https://crates.io/crates/identicons-cli)
+crate. Its executable is named `identicon`.
 
 ```sh
 cargo install identicons-cli --locked
-identicon --seed alice -o alice.png
 ```
 
-The [CLI guide](https://github.com/ekkolon/identicons/blob/main/cli/README.md) covers numeric IDs, files, standard input,
-output formats and custom colors.
+Generate the second sample without writing Rust code.
 
-## Customizing avatars
+```sh
+identicon --seed bob --output bob.png
+```
 
-`VisualConfig` controls the pattern, symmetry and palette. `Layout` controls
-the size and margins. Changing the layout preserves both the pattern and
-the color.
+See the [CLI guide](https://github.com/ekkolon/identicons/blob/main/cli/README.md)
+for numeric IDs, files, standard input, output formats and custom colours.
 
-> The thumbnail layout, `BlocksV1`, `ClassicV1` and the minimum pattern
-> capacity check require a build newer than 0.2.0.
+## Customising avatars
+
+`VisualConfig` selects a pattern profile, symmetry and palette.
+`Layout` changes the size and margins while preserving the pattern and colour.
+
+> **Version availability**
+>
+> Version 0.2.0 includes `AvatarV1` and `DenseV1`. The source tree also
+> includes `BlocksV1`, `ClassicV1`, `Layout::for_thumbnail` and
+> `VisualConfig::require_pattern_bits`.
 
 ### Sizes and margins
 
-These examples use the default profile and `Layout::for_thumbnail` at each
-size. The border grows from one pixel at 32 × 32 to eight pixels at 256 × 256.
+Both rows use the default profile. Each image was rendered at the size
+shown, with margins of 1, 2, 4 and 8 pixels respectively.
 
-| Seed | 32 × 32 | 64 × 64 | 128 × 128 | 256 × 256 |
-| --- | :---: | :---: | :---: | :---: |
+| Seed    |                     32 × 32                     |                     64 × 64                     |                     128 × 128                     |                     256 × 256                     |
+| :------ | :---------------------------------------------: | :---------------------------------------------: | :-----------------------------------------------: | :-----------------------------------------------: |
 | `alice` | ![Alice at 32 pixels](docs/images/alice-32.png) | ![Alice at 64 pixels](docs/images/alice-64.png) | ![Alice at 128 pixels](docs/images/alice-128.png) | ![Alice at 256 pixels](docs/images/alice-256.png) |
-| `bob` | ![Bob at 32 pixels](docs/images/bob-32.png) | ![Bob at 64 pixels](docs/images/bob-64.png) | ![Bob at 128 pixels](docs/images/bob-128.png) | ![Bob at 256 pixels](docs/images/bob-256.png) |
+| `bob`   |   ![Bob at 32 pixels](docs/images/bob-32.png)   |   ![Bob at 64 pixels](docs/images/bob-64.png)   |   ![Bob at 128 pixels](docs/images/bob-128.png)   |   ![Bob at 256 pixels](docs/images/bob-256.png)   |
 
-Use `--thumbnail` in the CLI to reproduce a sample.
+Reproduce Bob’s 64 × 64 sample with a two-pixel margin.
 
 ```sh
-identicon --seed bob --size 64 --thumbnail -o bob-64.png
+identicon --seed bob --size 64 --margin 2 --output bob-64.png
 ```
 
-The thumbnail layout rounds cell boundaries to whole pixels. Cell widths
-and heights can differ by one pixel. For uniform squares, use
-`Layout::for_profile` or set the margin explicitly with `Layout::new`.
+`Layout::new(64, 2)` gives the same result in Rust. Explicit margins are
+minimums. If the grid cannot fill the remaining area with uniform square
+cells, the renderer adds the leftover pixels to the margins.
+
+`Layout::for_thumbnail` (`--thumbnail` in the CLI) chooses these margins
+automatically. At intermediate sizes it rounds grid boundaries to whole
+pixels, so cell widths and heights can differ by one pixel.
 
 ### Pattern profiles
 
-`AvatarV1` is the default. Choose `DenseV1` for a finer 27 × 27 grid.
-For a GitHub-style silhouette, `BlocksV1` adds small markings to a 5 × 5
-pattern. `ClassicV1` keeps the squares solid and repeats shapes more often.
+| Rust profile         | CLI name  |    Grid | Mirrored pattern bits |
+| :------------------- | :-------- | ------: | --------------------: |
+| `AvatarV1` (default) | `avatar`  | 15 × 15 |                   120 |
+| `DenseV1`            | `dense`   | 27 × 27 |                   378 |
+| `BlocksV1`           | `blocks`  | 25 × 25 |                   125 |
+| `ClassicV1`          | `classic` |   5 × 5 |                    15 |
 
-| Profile | `alice` | `bob` | Mirrored pattern bits |
-| --- | :---: | :---: | ---: |
-| `BlocksV1` | ![Alice with detail](docs/images/alice-blocks.png) | ![Bob with detail](docs/images/bob-blocks.png) | 125 |
-| `ClassicV1` | ![Alice on a flat grid](docs/images/alice-classic.png) | ![Bob on a flat grid](docs/images/bob-classic.png) | 15 |
+For a GitHub-style silhouette, choose `BlocksV1` or `ClassicV1`. Both have
+a 5 × 5 arrangement of large squares. `BlocksV1` uses a finer grid to add
+small markings. `ClassicV1` leaves the squares solid. Neither profile
+reproduces GitHub’s output for a given account.
+
+| Profile     |                        `alice`                         |                       `bob`                        |
+| :---------- | :----------------------------------------------------: | :------------------------------------------------: |
+| `BlocksV1`  |   ![Alice with detail](docs/images/alice-blocks.png)   |   ![Bob with detail](docs/images/bob-blocks.png)   |
+| `ClassicV1` | ![Alice on a flat grid](docs/images/alice-classic.png) | ![Bob on a flat grid](docs/images/bob-classic.png) |
 
 ### Minimum pattern capacity
 
-Use `require_pattern_bits` to reject a configuration with too few pattern
-bits. The check excludes color. This example renders the `BlocksV1` sample
-above and requires at least 120 bits.
+Call `require_pattern_bits` after choosing the profile and symmetry. It
+returns `None` if they fall short. The check counts pattern bits before
+blank handling, excludes colour and caps the result at the 512-bit digest
+length. It cannot increase the entropy of a seed.
+
+With the library from this checkout and the `png` feature enabled, this
+example renders the 160 × 160 `alice` sample from the `BlocksV1` row.
 
 ```rust
-use identicons::{Layout, PngFormat, Renderer, VisualConfig, VisualProfile};
+use std::fs::File;
+
+use identicons::{Layout, Renderer, VisualConfig, VisualProfile};
 
 fn main() -> Result<(), Box<dyn std::error::Error>> {
     let config = VisualConfig::default()
@@ -119,23 +147,23 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
     let avatar = config.derive(b"", b"alice");
     let layout = Layout::for_thumbnail(160, config.profile)?;
     let renderer = Renderer::new(&avatar, layout)?;
-    std::fs::write("blocks.png", renderer.to_png(PngFormat::Rgb8)?)?;
+    renderer.write_png(File::create_new("blocks.png")?)?;
     Ok(())
 }
 ```
 
 ## Cargo features
 
-The default build is allocation-free and supports `no_std`. It includes
+No features are enabled by default. The allocation-free `no_std` core includes
 SHA3-512 identity derivation, namespaces and rendering into caller-owned
-RGB8, RGBA8 and packed one-bit buffers.
+RGB8, opaque RGBA8 and packed one-bit buffers.
 
-| Feature | Adds |
-| --- | --- |
-| `alloc` | Owned RGB buffers and ASCII strings |
-| `std` | Standard library support, including `alloc` |
-| `png` | RGB8 and indexed PNG encoding, including `std` |
-| `svg` | Allocation-free SVG output |
+| Feature | Adds                                           |
+| :------ | :--------------------------------------------- |
+| `alloc` | Owned RGB buffers and ASCII strings            |
+| `std`   | Standard library support, including `alloc`    |
+| `png`   | RGB8 and indexed PNG encoding, including `std` |
+| `svg`   | Allocation-free SVG output                     |
 
 ## Compatibility and security
 
@@ -153,10 +181,8 @@ A public avatar or digest can expose guessable inputs. See the
 
 ## License
 
-You may use this software under either license.
-
-- [Apache License, Version 2.0](LICENSE-APACHE)
-- [MIT License](LICENSE-MIT)
+You may use this software under either the [MIT License](LICENSE-MIT)
+or the [Apache License, Version 2.0](LICENSE-APACHE), at your option.
 
 Unless you explicitly state otherwise, any contribution intentionally submitted
 for inclusion in this project, as defined in the Apache License, Version 2.0,
