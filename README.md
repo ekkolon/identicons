@@ -12,26 +12,18 @@ representations without storing images or relying on external services.
 
 [CLI](https://crates.io/crates/identicons-cli) · [Specification](https://github.com/ekkolon/identicons/blob/main/docs/formats.md) · [Changelog](https://github.com/ekkolon/identicons/blob/main/CHANGELOG.md)
 
-## Example output
+## Alice at different sizes
 
-The seeds `alice` and `bob`, rendered using the default configuration.
+The same `alice` seed at 32, 64, 128 and 256 pixels, from left to right.
+The thumbnail layout keeps the border proportional as the image grows.
 
-<!-- markdownlint-disable MD033 -->
+![Alice at 32 pixels](docs/images/alice-32.png)
+![Alice at 64 pixels](docs/images/alice-64.png)
+![Alice at 128 pixels](docs/images/alice-128.png)
+![Alice at 256 pixels](docs/images/alice-256.png)
 
-| `alice` | `bob` |
-| :---: | :---: |
-| <img src="docs/images/alice.png" alt="Identicon for alice" width="160"> | <img src="docs/images/bob.png" alt="Identicon for bob" width="160"> |
-
-<!-- markdownlint-enable MD033 -->
-
-### Alice at different sizes
-
-Each image uses the same `alice` seed and the thumbnail layout.
-The cells stay square and the border adjusts to fit each size.
-
-| 32 × 32 | 64 × 64 | 128 × 128 | 256 × 256 |
-| :---: | :---: | :---: | :---: |
-| ![Alice at 32 pixels](docs/images/alice-32.png) | ![Alice at 64 pixels](docs/images/alice-64.png) | ![Alice at 128 pixels](docs/images/alice-128.png) | ![Alice at 256 pixels](docs/images/alice-256.png) |
+Compare the default 420-pixel output for [alice](docs/images/alice.png)
+and [bob](docs/images/bob.png).
 
 ## Features
 

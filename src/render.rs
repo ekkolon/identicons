@@ -290,7 +290,12 @@ impl<'a> Renderer<'a> {
     /// Returns an error if a cell would occupy less than one pixel.
     pub fn new(icon: &'a Identicon, layout: Layout) -> Result<Self, LayoutError> {
         let available = layout.drawing_width(icon.pattern().grid())?;
-        Ok(Self::resolve(icon, layout.edge, available, layout.distribute))
+        Ok(Self::resolve(
+            icon,
+            layout.edge,
+            available,
+            layout.distribute,
+        ))
     }
 
     /// Resolve the default size of 420 pixels with a minimum 30-pixel margin.
@@ -1112,7 +1117,9 @@ mod tests {
     #[test]
     fn rounded_boundaries_are_symmetric_and_cover_every_cell() {
         for profile in [VisualProfile::AvatarV1, VisualProfile::DenseV1] {
-            let icon = VisualConfig::default().with_profile(profile).derive(b"", b"");
+            let icon = VisualConfig::default()
+                .with_profile(profile)
+                .derive(b"", b"");
             let grid = profile.grid();
             for edge in u32::try_from(grid).unwrap()..=Layout::MAX_EDGE {
                 let layout = Layout::for_thumbnail(edge, profile).unwrap();

@@ -182,8 +182,10 @@ only covers those pairs and does not measure human recognition.
 The visual review checks 84 binary inputs and configurations against
 the Python reference. It compares digests, grid rows and both colours
 across two profiles, three symmetries and both built-in themes.
-It also compares thumbnail PNGs with explicit margins chosen by
-enumerating all legal integer cell widths.
+It rasterizes thumbnail SVG runs and compares the filled pixels with
+an independent reference that samples the grid at pixel centers.
+The Rust tests check rounded boundaries for every supported edge and
+compare all README images with decoded RGB output.
 
 For each profile the review samples 256 fixed numeric identities.
 The 76 scenarios combine square and circular crops with native layouts,

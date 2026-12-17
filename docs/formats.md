@@ -134,16 +134,32 @@ x      = origin + column * pitch
 y      = origin + row * pitch
 ```
 
-The optional `Layout::for_thumbnail` selects a margin before applying the
-same raster rules. Choose the integer pitch closest to `6 * E / (7 * G)`,
-rounding ties up. Clamp it to the range from 1 through `floor(E / G)`.
-Set `M = floor((E - G * pitch) / 2)`. The border may be zero. For
-`AvatarV1` at 32 pixels this gives a one-pixel margin and a 30-pixel grid.
-The default layout and `Layout::for_profile` are unchanged.
-
 Start with the background. For each filled cell, paint a square of
 `pitch` pixels per side with its top left pixel at `(x, y)`. Any odd
 pixel left over goes to the bottom and right margins.
+
+### Thumbnail layout
+
+`Layout::for_thumbnail` and the CLI's `--thumbnail` option use a
+narrow border and round each grid boundary independently. The default
+layout, proportional layout and explicit margins still follow the
+uniform square rule above.
+
+```text
+M = min(floor((E + 16) / 32), floor((E - G) / 2))
+S = E - 2 * M
+boundary(i) = M + floor((i * S + floor(G / 2)) / G)
+```
+
+Use the half-open interval from `boundary(i)` to `boundary(i + 1)`
+on each axis. Both grids have odd widths, so rounding has no half-pixel
+ties. Opposite cells have equal widths, all cells remain visible and
+the widest and narrowest cells differ by at most one pixel. At 24 pixels
+the avatar grid spans 22 pixels with one- and two-pixel cells. At 32,
+64, 128 and 256 pixels the cells are square and the borders measure
+1, 2, 4 and 8 pixels respectively.
+
+### Pixel and vector formats
 
 RGB8 output stores red, green and blue bytes for each pixel, in row-major
 order from the top left. RGBA8 appends an alpha byte of 255 to each
@@ -160,7 +176,7 @@ runs. Scaling the SVG can change how a viewer rasterises the edges.
 
 ## Collision model
 
-Fix the profile, symmetry, palette and layout. Each cell occupies at
+Fix the profile, symmetry, palette and layout, including the sizing rule. Each cell occupies at
 least one pixel, every grid has a filled cell and foregrounds are distinct.
 The unscaled RGB8 pixels therefore identify the grid and the selected
 foreground. This argument excludes cropping, resampling, lossy compression

@@ -87,6 +87,13 @@ fn rendering() {
             measure("RGB8 preallocated", 4_000, || {
                 renderer.render_rgb_into(black_box(&mut pixels)).unwrap();
             });
+            let thumbnail = Layout::for_thumbnail(edge, profile).unwrap();
+            measure("RGB8 thumbnail with layout resolution", 4_000, || {
+                Renderer::new(&icon, black_box(thumbnail))
+                    .unwrap()
+                    .render_rgb_into(black_box(&mut pixels))
+                    .unwrap();
+            });
             measure("RGBA8 preallocated", 4_000, || {
                 renderer.render_rgba_into(black_box(&mut rgba)).unwrap();
             });

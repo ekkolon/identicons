@@ -152,6 +152,24 @@ fn indexed_png_preserves_pixels_at_byte_and_cell_boundaries() {
 }
 
 #[test]
+fn thumbnail_png_encodings_match_the_same_raster() {
+    use identicons::{Layout, PngFormat, VisualConfig, VisualProfile};
+
+    for profile in [VisualProfile::AvatarV1, VisualProfile::DenseV1] {
+        let config = VisualConfig::default().with_profile(profile);
+        let icon = config.derive(b"test", b"nonuniform");
+        for edge in [27, 31, 32, 47, 64, 127] {
+            let layout = Layout::for_thumbnail(edge, profile).unwrap();
+            let renderer = Renderer::new(&icon, layout).unwrap();
+            for format in [PngFormat::Rgb8, PngFormat::Indexed1] {
+                let bytes = renderer.to_png(format).unwrap();
+                assert_png_pixels(&bytes, &renderer);
+            }
+        }
+    }
+}
+
+#[test]
 fn compression_policy_preserves_decoded_pixels() {
     use identicons::{PngCompression, PngFormat, PngOptions};
 
@@ -187,7 +205,7 @@ fn readme_avatars_match_v1_default_pixels() {
         ),
     ] {
         let icon = Identicon::from_seed(seed);
-        assert_readme_pixels(bytes, &Renderer::with_default_layout(&icon));
+        assert_png_pixels(bytes, &Renderer::with_default_layout(&icon));
     }
 }
 
@@ -204,11 +222,11 @@ fn readme_thumbnails_match_alice_at_native_sizes() {
     ];
     for (edge, bytes) in images {
         let layout = Layout::for_thumbnail(edge, VisualProfile::AvatarV1).unwrap();
-        assert_readme_pixels(bytes, &Renderer::new(&icon, layout).unwrap());
+        assert_png_pixels(bytes, &Renderer::new(&icon, layout).unwrap());
     }
 }
 
-fn assert_readme_pixels(bytes: &[u8], renderer: &Renderer<'_>) {
+fn assert_png_pixels(bytes: &[u8], renderer: &Renderer<'_>) {
     let mut decoder = png::Decoder::new(std::io::Cursor::new(bytes));
     decoder.set_transformations(png::Transformations::EXPAND);
     let mut reader = decoder.read_info().unwrap();

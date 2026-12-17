@@ -39,6 +39,8 @@
 //! [`VisualConfig`] selects the grid profile, symmetry and palette.
 //! [`Layout`] determines the raster size and minimum margin.
 //! [`Renderer`] resolves these settings without changing the identity.
+//! Use [`Layout::for_thumbnail`] for a narrow, proportional border or
+//! [`Layout::for_profile`] to keep every cell square.
 //!
 //! ```
 //! use identicons::{Layout, Palette, Renderer, Symmetry, VisualConfig, VisualProfile};
