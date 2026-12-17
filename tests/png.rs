@@ -155,7 +155,12 @@ fn indexed_png_preserves_pixels_at_byte_and_cell_boundaries() {
 fn thumbnail_png_encodings_match_the_same_raster() {
     use identicons::{Layout, PngFormat, VisualConfig, VisualProfile};
 
-    for profile in [VisualProfile::AvatarV1, VisualProfile::DenseV1] {
+    for profile in [
+        VisualProfile::AvatarV1,
+        VisualProfile::DenseV1,
+        VisualProfile::BlocksV1,
+        VisualProfile::ClassicV1,
+    ] {
         let config = VisualConfig::default().with_profile(profile);
         let icon = config.derive(b"test", b"nonuniform");
         for edge in [27, 31, 32, 47, 64, 127] {
@@ -210,19 +215,53 @@ fn readme_avatars_match_v1_default_pixels() {
 }
 
 #[test]
-fn readme_thumbnails_match_alice_at_native_sizes() {
+fn readme_thumbnails_match_both_seeds_at_native_sizes() {
     use identicons::{Layout, VisualProfile};
 
-    let icon = Identicon::from_seed(b"alice");
-    let images: [(u32, &[u8]); 4] = [
-        (32, include_bytes!("../docs/images/alice-32.png")),
-        (64, include_bytes!("../docs/images/alice-64.png")),
-        (128, include_bytes!("../docs/images/alice-128.png")),
-        (256, include_bytes!("../docs/images/alice-256.png")),
+    let alice: [&[u8]; 4] = [
+        include_bytes!("../docs/images/alice-32.png"),
+        include_bytes!("../docs/images/alice-64.png"),
+        include_bytes!("../docs/images/alice-128.png"),
+        include_bytes!("../docs/images/alice-256.png"),
     ];
-    for (edge, bytes) in images {
-        let layout = Layout::for_thumbnail(edge, VisualProfile::AvatarV1).unwrap();
-        assert_png_pixels(bytes, &Renderer::new(&icon, layout).unwrap());
+    let bob: [&[u8]; 4] = [
+        include_bytes!("../docs/images/bob-32.png"),
+        include_bytes!("../docs/images/bob-64.png"),
+        include_bytes!("../docs/images/bob-128.png"),
+        include_bytes!("../docs/images/bob-256.png"),
+    ];
+    for (seed, images) in [("alice", alice), ("bob", bob)] {
+        let icon = Identicon::from_seed(seed.as_bytes());
+        for (edge, bytes) in [32, 64, 128, 256].into_iter().zip(images) {
+            let layout = Layout::for_thumbnail(edge, VisualProfile::AvatarV1).unwrap();
+            assert_png_pixels(bytes, &Renderer::new(&icon, layout).unwrap());
+        }
+    }
+}
+
+#[test]
+fn readme_profile_examples_match_native_pixels() {
+    use identicons::{Layout, VisualConfig, VisualProfile};
+
+    let examples: [(VisualProfile, &[u8], &[u8]); 2] = [
+        (
+            VisualProfile::BlocksV1,
+            include_bytes!("../docs/images/alice-blocks.png"),
+            include_bytes!("../docs/images/bob-blocks.png"),
+        ),
+        (
+            VisualProfile::ClassicV1,
+            include_bytes!("../docs/images/alice-classic.png"),
+            include_bytes!("../docs/images/bob-classic.png"),
+        ),
+    ];
+    for (profile, alice, bob) in examples {
+        let config = VisualConfig::default().with_profile(profile);
+        let layout = Layout::for_thumbnail(160, profile).unwrap();
+        for (seed, bytes) in [("alice", alice), ("bob", bob)] {
+            let icon = config.derive(b"", seed.as_bytes());
+            assert_png_pixels(bytes, &Renderer::new(&icon, layout).unwrap());
+        }
     }
 }
 

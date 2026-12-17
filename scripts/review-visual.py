@@ -14,14 +14,14 @@ from pathlib import Path
 from runpy import run_path
 
 SIZES = (16, 24, 32, 48, 64, 128)
-PROFILES = ("avatar", "dense")
+PROFILES = ("avatar", "dense", "blocks", "classic")
 
 
 def validate_metrics():
     """Check the measurement code against shapes with known areas and topology."""
     if components(["#.", ".#"]) != 2 or components(["##", ".#"]) != 1:
         raise ValueError("Component counting must use four-connected neighbours")
-    for grid in (15, 27):
+    for grid in (15, 27, 25, 5):
         for edge in (16, 24, 32):
             weights = box_filter(grid, edge, False)
             area = sum(w for pixel in weights for _, _, w in pixel)
@@ -36,7 +36,7 @@ def validate_metrics():
 
 
 def differential(binary):
-    """Check all six mappings, including the second dense block and binary inputs."""
+    """Check all mappings, including the second dense block and binary inputs."""
     here = Path(__file__).parent
     model = run_path(str(here / "generate-vectors.py"))
     palette = run_path(str(here / "generate-palette.py"))["generate"]
@@ -253,7 +253,11 @@ def main():
 
 def emit(summary, result):
     print(json.dumps({**summary, **result}), flush=True)
-    if summary["samples"] == 256 and (result["empty_shapes"] or result["duplicate_shape_pairs"]):
+    # The fixed classic corpus already contains one matching pair before rendering.
+    expected_pairs = 1 if summary["profile"] == "classic" else 0
+    if summary["samples"] == 256 and (
+        result["empty_shapes"] or result["duplicate_shape_pairs"] != expected_pairs
+    ):
         raise ValueError(f"Fixed corpus lost a shape: {summary} {result}")
 
 

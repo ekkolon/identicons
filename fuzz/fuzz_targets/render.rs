@@ -22,10 +22,11 @@ fuzz_target!(|bytes: &[u8]| {
     let _ = Layout::new(raw, u32::from(margin));
 
     let config = VisualConfig::new(
-        if flags & 1 == 0 {
-            VisualProfile::AvatarV1
-        } else {
-            VisualProfile::DenseV1
+        match flags & 0x41 {
+            0 => VisualProfile::AvatarV1,
+            1 => VisualProfile::DenseV1,
+            64 => VisualProfile::BlocksV1,
+            _ => VisualProfile::ClassicV1,
         },
         match (flags >> 1) & 3 {
             0 => Symmetry::Horizontal,

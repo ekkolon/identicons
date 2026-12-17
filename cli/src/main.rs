@@ -29,6 +29,15 @@ fn prepare(args: &Args) -> Result<(VisualConfig<'_>, Layout), String> {
     };
     let config = VisualConfig::new(profile, options.symmetry.unwrap_or_default(), palette);
 
+    if let Some(minimum) = options.min_pattern_bits {
+        if config.require_pattern_bits(minimum).is_none() {
+            let available = config.capacity().pattern_bits.min(512);
+            return Err(format!(
+                "requested at least {minimum} pattern bits, configuration provides {available}"
+            ));
+        }
+    }
+
     let edge = options.edge.unwrap_or_else(|| Layout::default().edge());
     let layout = match options.margin {
         Some(margin) => Layout::new(edge, margin),

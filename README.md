@@ -12,18 +12,63 @@ representations without storing images or relying on external services.
 
 [CLI](https://crates.io/crates/identicons-cli) · [Specification](https://github.com/ekkolon/identicons/blob/main/docs/formats.md) · [Changelog](https://github.com/ekkolon/identicons/blob/main/CHANGELOG.md)
 
-## Alice at different sizes
+## Example output
 
-The same `alice` seed at 32, 64, 128 and 256 pixels, from left to right.
-The thumbnail layout keeps the border proportional as the image grows.
+The seeds `alice` and `bob`, rendered using the default configuration.
 
-![Alice at 32 pixels](docs/images/alice-32.png)
-![Alice at 64 pixels](docs/images/alice-64.png)
-![Alice at 128 pixels](docs/images/alice-128.png)
-![Alice at 256 pixels](docs/images/alice-256.png)
+<!-- markdownlint-disable MD033 -->
 
-Compare the default 420-pixel output for [alice](docs/images/alice.png)
-and [bob](docs/images/bob.png).
+| `alice` | `bob` |
+| :---: | :---: |
+| <img src="docs/images/alice.png" alt="Identicon for alice" width="160"> | <img src="docs/images/bob.png" alt="Identicon for bob" width="160"> |
+
+<!-- markdownlint-enable MD033 -->
+
+The samples below use the thumbnail layout at each size. The border
+stays proportional and every grid cell gets at least one pixel.
+
+### Alice at different sizes
+
+| 32 × 32 | 64 × 64 | 128 × 128 | 256 × 256 |
+| :---: | :---: | :---: | :---: |
+| ![Alice at 32 pixels](docs/images/alice-32.png) | ![Alice at 64 pixels](docs/images/alice-64.png) | ![Alice at 128 pixels](docs/images/alice-128.png) | ![Alice at 256 pixels](docs/images/alice-256.png) |
+
+### Bob at different sizes
+
+| 32 × 32 | 64 × 64 | 128 × 128 | 256 × 256 |
+| :---: | :---: | :---: | :---: |
+| ![Bob at 32 pixels](docs/images/bob-32.png) | ![Bob at 64 pixels](docs/images/bob-64.png) | ![Bob at 128 pixels](docs/images/bob-128.png) | ![Bob at 256 pixels](docs/images/bob-256.png) |
+
+### Choosing a pattern
+
+For a GitHub-style silhouette, choose `BlocksV1`. Its small markings
+distinguish avatars that share the same arrangement of large squares.
+Choose `ClassicV1` for a completely flat grid if repeated shapes are fine.
+
+| Profile | `alice` | `bob` | Mirrored pattern bits |
+| --- | :---: | :---: | ---: |
+| `BlocksV1` | ![Alice with detail](docs/images/alice-blocks.png) | ![Bob with detail](docs/images/bob-blocks.png) | 125 |
+| `ClassicV1` | ![Alice on a flat grid](docs/images/alice-classic.png) | ![Bob on a flat grid](docs/images/bob-classic.png) | 15 |
+
+The thumbnail layout and both profiles above are available on this branch
+after 0.2.0. To require a minimum pattern capacity in Rust, check the
+configuration before deriving the avatar.
+
+```rust
+use identicons::{VisualConfig, VisualProfile};
+
+let config = VisualConfig::default()
+    .with_profile(VisualProfile::BlocksV1)
+    .require_pattern_bits(120)
+    .expect("profile must encode at least 120 pattern bits");
+let avatar = config.derive(b"", b"alice");
+```
+
+With horizontal symmetry and 64 colors, `BlocksV1` has 131 bits of
+variation in the original pixels. People can still confuse similar shapes,
+especially if an app scales down the image or crops it to a circle.
+See the [collision model](docs/formats.md#collision-model) for assumptions
+and estimates.
 
 ## Features
 

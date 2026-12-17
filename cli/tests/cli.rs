@@ -628,3 +628,30 @@ fn thumbnail_matches_explicit_geometry_and_rejects_conflicting_margins() {
     assert_eq!(conflict.status.code(), Some(2));
     assert_eq!(conflict.stdout, [] as [u8; 0]);
 }
+
+#[test]
+fn minimum_pattern_bits_checks_the_selected_symmetry_before_reading_input() {
+    let rejected = bin()
+        .args(["--stdin-bytes", "1", "--profile", "classic"])
+        .args(["--min-pattern-bits", "120", "--info-json"])
+        .output()
+        .unwrap();
+    assert!(!rejected.status.success());
+    assert!(rejected.stdout.is_empty());
+    assert!(String::from_utf8_lossy(&rejected.stderr).contains("provides 15"));
+
+    for (axis, minimum, accepted) in [
+        ("horizontal", "125", true),
+        ("vertical", "126", false),
+        ("none", "225", true),
+        ("none", "226", false),
+    ] {
+        let out = bin()
+            .args(["42", "--profile", "blocks", "--symmetry", axis])
+            .args(["--min-pattern-bits", minimum, "--info-json"])
+            .output()
+            .unwrap();
+        assert_eq!(out.status.success(), accepted);
+        assert_eq!(out.stdout.is_empty(), !accepted);
+    }
+}

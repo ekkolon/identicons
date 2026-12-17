@@ -5,10 +5,39 @@ use identicons::{
 };
 use sha3::{Digest, Sha3_512};
 
+const PROFILES: [VisualProfile; 4] = [
+    VisualProfile::AvatarV1,
+    VisualProfile::DenseV1,
+    VisualProfile::BlocksV1,
+    VisualProfile::ClassicV1,
+];
+
+#[test]
+fn pattern_budget_excludes_colour_and_respects_the_digest_limit() {
+    for (profile, mirrored, full) in [
+        (VisualProfile::ClassicV1, 15, 25),
+        (VisualProfile::BlocksV1, 125, 225),
+        (VisualProfile::AvatarV1, 120, 225),
+        (VisualProfile::DenseV1, 378, 729),
+    ] {
+        for (axis, bits) in [
+            (Symmetry::Horizontal, mirrored),
+            (Symmetry::Vertical, mirrored),
+            (Symmetry::None, full),
+        ] {
+            let config = VisualConfig::new(profile, axis, Palette::LIGHT);
+            assert_eq!(config.capacity().pattern_bits, bits);
+            let limit = bits.min(512);
+            assert_eq!(config.require_pattern_bits(limit), Some(config));
+            assert_eq!(config.require_pattern_bits(limit + 1), None);
+        }
+    }
+}
+
 #[test]
 fn independent_pixel_vectors() {
     use Symmetry::{Horizontal, None, Vertical};
-    use VisualProfile::{AvatarV1, DenseV1};
+    use VisualProfile::{AvatarV1, BlocksV1, ClassicV1, DenseV1};
 
     let identity = IdentityDigest::in_namespace(b"example.test", b"\0alice\xff");
     let fixtures = [
@@ -18,6 +47,12 @@ fn independent_pixel_vectors() {
         (DenseV1, Horizontal, Palette::LIGHT, 128, 5),
         (DenseV1, Vertical, Palette::DARK, 420, 30),
         (DenseV1, None, Palette::DARK, 79, 2),
+        (BlocksV1, Horizontal, Palette::LIGHT, 32, 1),
+        (BlocksV1, Vertical, Palette::DARK, 127, 1),
+        (BlocksV1, None, Palette::LIGHT, 25, 0),
+        (ClassicV1, Horizontal, Palette::LIGHT, 32, 1),
+        (ClassicV1, Vertical, Palette::DARK, 16, 3),
+        (ClassicV1, None, Palette::LIGHT, 5, 0),
     ];
     let vectors = include_str!("visual-v1.hex");
     assert_eq!(vectors.lines().count(), fixtures.len());
@@ -37,7 +72,7 @@ fn independent_pixel_vectors() {
 
 #[test]
 fn layouts_preserve_cells_and_png_scanline_geometry() {
-    for profile in [VisualProfile::AvatarV1, VisualProfile::DenseV1] {
+    for profile in PROFILES {
         let grid = profile.grid();
         for symmetry in [Symmetry::Horizontal, Symmetry::Vertical, Symmetry::None] {
             for id in [0_u64, 1, 23, u64::MAX] {
@@ -210,7 +245,7 @@ fn check_svg(icon: &Identicon, layout: Layout) {
 
 #[test]
 fn cell_iterator_keeps_exact_length_when_skipping_rows() {
-    for profile in [VisualProfile::AvatarV1, VisualProfile::DenseV1] {
+    for profile in PROFILES {
         let icon = Identicon::with_config(
             IdentityDigest::from_seed(b"iterator"),
             VisualConfig::default().with_profile(profile),
@@ -288,7 +323,7 @@ fn validation_errors_retain_actionable_details() {
 
 #[test]
 fn layout_preflight_and_renderer_agree_across_all_supported_edges() {
-    for profile in [VisualProfile::AvatarV1, VisualProfile::DenseV1] {
+    for profile in PROFILES {
         let icon = VisualConfig::default()
             .with_profile(profile)
             .derive(b"", b"layout");
@@ -330,7 +365,7 @@ fn configuration_constructors_preserve_v1_defaults() {
 
 #[test]
 fn strided_and_rgba_rendering_preserve_pixels_and_padding() {
-    for profile in [VisualProfile::AvatarV1, VisualProfile::DenseV1] {
+    for profile in PROFILES {
         let icon = VisualConfig::default()
             .with_profile(profile)
             .derive(b"test", b"rgba");
@@ -401,7 +436,7 @@ fn public_values_can_be_shared_across_threads() {
 
 #[test]
 fn packed_indices_match_rgb_and_preserve_padding() {
-    for profile in [VisualProfile::AvatarV1, VisualProfile::DenseV1] {
+    for profile in PROFILES {
         let icon = VisualConfig::default()
             .with_profile(profile)
             .derive(b"test", b"indexed");
@@ -457,7 +492,7 @@ fn packed_indices_match_rgb_and_preserve_padding() {
 
 #[test]
 fn thumbnail_margins_fit_every_supported_edge() {
-    for profile in [VisualProfile::AvatarV1, VisualProfile::DenseV1] {
+    for profile in PROFILES {
         let grid = u32::try_from(profile.grid()).unwrap();
         for edge in [0, grid - 1, Layout::MAX_EDGE + 1, u32::MAX] {
             assert!(Layout::for_thumbnail(edge, profile).is_err());
@@ -479,7 +514,7 @@ fn thumbnail_margins_fit_every_supported_edge() {
 
 #[test]
 fn thumbnails_sample_the_grid_at_pixel_centers() {
-    for profile in [VisualProfile::AvatarV1, VisualProfile::DenseV1] {
+    for profile in PROFILES {
         let grid = profile.grid();
         let icon = VisualConfig::default()
             .with_profile(profile)

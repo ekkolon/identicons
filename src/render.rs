@@ -1104,7 +1104,12 @@ mod tests {
 
     #[test]
     fn rounded_boundaries_are_symmetric_and_cover_every_cell() {
-        for profile in [VisualProfile::AvatarV1, VisualProfile::DenseV1] {
+        for profile in [
+            VisualProfile::AvatarV1,
+            VisualProfile::DenseV1,
+            VisualProfile::BlocksV1,
+            VisualProfile::ClassicV1,
+        ] {
             let icon = VisualConfig::default()
                 .with_profile(profile)
                 .derive(b"", b"");
