@@ -52,10 +52,13 @@ gh workflow run release-prepare.yml --ref main -f version=0.2.0-rc.1
 ```
 
 The workflow creates a release branch and PR with synchronized manifests,
-workspace and fuzz lockfiles, exact internal dependency requirements,
-installation examples and a changelog draft. It preserves external
-dependency versions and does not change Rust sources or conformance
-vectors. For a regular release, it carries forward the notes of earlier
+workspace and fuzz lockfiles, exact internal dependency requirements
+and a changelog draft. It leaves external dependency versions, Rust
+sources, conformance vectors and README installation commands unchanged.
+The commands install stable releases. Select prereleases explicitly
+when testing a release candidate.
+
+For a regular release, the workflow carries forward the notes of earlier
 prereleases of the same version. Review the generated notes, including
 breaking changes, compatibility and minimum supported Rust version.
 

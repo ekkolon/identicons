@@ -3,22 +3,19 @@
 Create a PNG or SVG avatar from a number, a string or the contents of a file.
 The command runs locally and writes a PNG by default.
 
-## Installation
+## Getting started
 
-Install [`identicons-cli`](https://crates.io/crates/identicons-cli) from
-crates.io with Rust 1.85 or later. The executable is called `identicon`.
-
-```sh
-cargo install identicons-cli --version '=0.2.0' --locked
-```
-
-To create your first avatar, run the following command.
+Install [`identicons-cli`](https://crates.io/crates/identicons-cli) with
+Rust 1.85 or later, then generate a 420 × 420 pixel PNG.
 
 ```sh
+cargo install identicons-cli --locked
 identicon --seed alice -o alice.png
 ```
 
-## Choose one input
+The executable is called `identicon`. Run `identicon --help` for all options.
+
+## Input sources
 
 | Input | Example | Default output |
 | --- | --- | --- |
@@ -49,14 +46,17 @@ identicon 42 --namespace app.accounts -o account.png
 identicon --seed 42 --namespace app.names -o username.png
 ```
 
-## Customise the image
+## Image settings
 
-The default image is 420 × 420 pixels with a light background. For a
-denser grid on a dark background, try the following command.
+The default profile uses a mirrored 15 × 15 grid on a light background.
+This command selects a denser grid and a dark background.
 
 ```sh
 identicon --seed alice --profile dense --theme dark --size 128 -o dense.png
 ```
+
+> The `blocks` and `classic` profiles, `--min-pattern-bits` and `--thumbnail`
+> require a build newer than 0.2.0.
 
 | Option | Accepted values | Default |
 | --- | --- | --- |
@@ -73,7 +73,7 @@ identicon --seed alice --profile dense --theme dark --size 128 -o dense.png
 | `--compression` | `fast` or `compact` for PNG output | `fast` |
 | `--namespace` | UTF-8 text | Empty string |
 
-### Pattern capacity
+### Profiles and pattern capacity
 
 | Profile | Grid | Mirrored bits | Bits without symmetry |
 | --- | ---: | ---: | ---: |
@@ -82,7 +82,6 @@ identicon --seed alice --profile dense --theme dark --size 128 -o dense.png
 | `blocks` | 25 × 25 | 125 | 225 |
 | `dense` | 27 × 27 | 378 | 729 |
 
-Builds after 0.2.0 add `blocks`, `classic` and `--min-pattern-bits`.
 For a bold 5 × 5 silhouette with fine detail, use the following command.
 
 ```sh
@@ -108,7 +107,7 @@ requested. For a 32-pixel avatar with larger cells, set a one-pixel margin:
 identicon --seed alice --size 32 --margin 1 -o small-avatar.png
 ```
 
-In builds newer than 0.2.0, use `--thumbnail` to keep a narrow border
+Use `--thumbnail` to keep a narrow border
 across a range of sizes. It rounds grid boundaries to whole pixels.
 Cell widths and heights can differ by one pixel. Omit this flag when
 you need uniform square cells. It cannot be combined with `--margin`.
@@ -119,6 +118,8 @@ At 32 pixels this gives the same result as the one-pixel margin above.
 identicon --seed alice --size 32 --thumbnail -o thumbnail.png
 ```
 
+### Custom colours
+
 A custom palette takes 1, 2, 4, 8, 16, 32 or 64 distinct foreground
 colours. Every entry needs at least 3:1 contrast against the background.
 Use `RRGGBB` or `#RRGGBB` and quote the leading `#` in a shell.
@@ -127,7 +128,7 @@ Use `RRGGBB` or `#RRGGBB` and quote the leading `#` in a shell.
 identicon --seed alice --foreground '#17365d,#722040' --background ffffff -o custom.png
 ```
 
-## Write a file or pipe the result
+## Output files and pipes
 
 `--format` selects the encoder regardless of the filename. Both PNG
 formats decode to the same RGB pixels. Indexed PNG uses one bit per pixel.
@@ -153,7 +154,7 @@ Use `--in-place` only when you need a direct write, such as writing through
 a symlink. A direct write can truncate an existing file or leave a partial
 image on failure. It cannot be combined with `--force`.
 
-## Inspect an avatar
+## Inspecting an avatar
 
 ```sh
 identicon --seed alice --info
@@ -179,13 +180,13 @@ additional fields. When a named image is requested, metadata is emitted only
 after the image has been successfully written. A subsequent stdout failure
 can still leave the completed image on disk.
 
-| Exit status | Meaning |
+## Exit status
+
+| Code | Meaning |
 | ---: | --- |
 | 0 | Success, including help and version output |
 | 1 | Runtime or I/O failure |
 | 2 | Invalid arguments or image settings |
-
-Run `identicon --help` for the full option list.
 
 ## Privacy
 
@@ -200,8 +201,6 @@ and [security policy](https://github.com/ekkolon/identicons/blob/main/SECURITY.m
 
 You may use this software under either the [MIT License](LICENSE-MIT)
 or the [Apache License, Version 2.0](LICENSE-APACHE), at your option.
-
-## Contributions
 
 Unless you explicitly state otherwise, any contribution you intentionally
 submit for inclusion in this project, as defined in the Apache License,

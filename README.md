@@ -6,15 +6,15 @@
 [![MSRV](https://img.shields.io/badge/MSRV-1.85-blue)](https://www.rust-lang.org)
 [![License](https://img.shields.io/badge/license-MIT%20OR%20Apache--2.0-blue)](#license)
 
-`identicons` generates deterministic geometric avatars from arbitrary bytes.
-Use it to give users, accounts, and other entities consistent visual
-representations without storing images or relying on external services.
+`identicons` generates deterministic avatars from bytes. Give it a stable
+account ID and you can recreate the same avatar anywhere, without storing
+images or calling an external service.
 
-[CLI](https://crates.io/crates/identicons-cli) · [Specification](https://github.com/ekkolon/identicons/blob/main/docs/formats.md) · [Changelog](https://github.com/ekkolon/identicons/blob/main/CHANGELOG.md)
+[API reference](https://docs.rs/identicons) · [CLI guide](https://github.com/ekkolon/identicons/blob/main/cli/README.md) · [Format specification](https://github.com/ekkolon/identicons/blob/main/docs/formats.md) · [Changelog](https://github.com/ekkolon/identicons/blob/main/CHANGELOG.md)
 
 ## Example output
 
-The seeds `alice` and `bob`, rendered using the default configuration.
+The default configuration renders `alice` and `bob` on a mirrored 15 × 15 grid.
 
 <!-- markdownlint-disable MD033 -->
 
@@ -24,56 +24,19 @@ The seeds `alice` and `bob`, rendered using the default configuration.
 
 <!-- markdownlint-enable MD033 -->
 
-The samples below use the thumbnail layout at each size. The border
-stays proportional and every grid cell gets at least one pixel.
-
-### Alice at different sizes
-
-| 32 × 32 | 64 × 64 | 128 × 128 | 256 × 256 |
-| :---: | :---: | :---: | :---: |
-| ![Alice at 32 pixels](docs/images/alice-32.png) | ![Alice at 64 pixels](docs/images/alice-64.png) | ![Alice at 128 pixels](docs/images/alice-128.png) | ![Alice at 256 pixels](docs/images/alice-256.png) |
-
-### Bob at different sizes
-
-| 32 × 32 | 64 × 64 | 128 × 128 | 256 × 256 |
-| :---: | :---: | :---: | :---: |
-| ![Bob at 32 pixels](docs/images/bob-32.png) | ![Bob at 64 pixels](docs/images/bob-64.png) | ![Bob at 128 pixels](docs/images/bob-128.png) | ![Bob at 256 pixels](docs/images/bob-256.png) |
-
-### Choosing a pattern
-
-For a GitHub-style silhouette, choose `BlocksV1`. Its small markings
-distinguish avatars that share the same arrangement of large squares.
-Choose `ClassicV1` for a completely flat grid if repeated shapes are fine.
-
-| Profile | `alice` | `bob` | Mirrored pattern bits |
-| --- | :---: | :---: | ---: |
-| `BlocksV1` | ![Alice with detail](docs/images/alice-blocks.png) | ![Bob with detail](docs/images/bob-blocks.png) | 125 |
-| `ClassicV1` | ![Alice on a flat grid](docs/images/alice-classic.png) | ![Bob on a flat grid](docs/images/bob-classic.png) | 15 |
-
-The thumbnail layout and these two profiles are new since 0.2.0.
-With horizontal symmetry and 64 colors, `BlocksV1` has 131 bits of
-variation in the original pixels. People can still confuse similar shapes,
-especially if an app scales down the image or crops it to a circle.
-See the [collision model](docs/formats.md#collision-model) for assumptions
-and estimates.
-
-## Features
-
-- Allocation-free `no_std` core with no default features
-- SHA3-512 identity derivation with namespace separation
-- Configurable grid profiles, symmetry, color palettes, and dimensions
-- RGB8, opaque RGBA8, and packed one-bit indexed rendering
-- ASCII output and optional PNG and SVG encoding
-
 ## Getting started
 
 Requires Rust 1.85 or later.
 
+### Rust library
+
+Add the library with PNG support.
+
 ```sh
-cargo add identicons@=0.2.0 --features png
+cargo add identicons --features png
 ```
 
-Generate a PNG from a seed:
+This example writes a 420 × 420 pixel avatar to `alice.png`.
 
 ```rust
 use identicons::Identicon;
@@ -85,15 +48,68 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
 }
 ```
 
-Use stable, opaque identifiers for seeds. Avoid sensitive personal data.
+### Command-line interface
 
-### Require a minimum pattern capacity
+You can also generate the same image from your terminal with the
+[CLI](https://crates.io/crates/identicons-cli). Choose a different filename
+if `alice.png` already exists.
 
-This example requires a build newer than 0.2.0. The check excludes color
-and runs before you supply a seed.
+```sh
+cargo install identicons-cli --locked
+identicon --seed alice -o alice.png
+```
+
+The [CLI guide](https://github.com/ekkolon/identicons/blob/main/cli/README.md) covers numeric IDs, files, standard input,
+output formats and custom colors.
+
+## Customizing avatars
+
+`VisualConfig` controls the pattern, symmetry and palette. `Layout` controls
+the size and margins. Changing the layout preserves both the pattern and
+the color.
+
+> The thumbnail layout, `BlocksV1`, `ClassicV1` and the minimum pattern
+> capacity check require a build newer than 0.2.0.
+
+### Sizes and margins
+
+These examples use the default profile and `Layout::for_thumbnail` at each
+size. The border grows from one pixel at 32 × 32 to eight pixels at 256 × 256.
+
+| Seed | 32 × 32 | 64 × 64 | 128 × 128 | 256 × 256 |
+| --- | :---: | :---: | :---: | :---: |
+| `alice` | ![Alice at 32 pixels](docs/images/alice-32.png) | ![Alice at 64 pixels](docs/images/alice-64.png) | ![Alice at 128 pixels](docs/images/alice-128.png) | ![Alice at 256 pixels](docs/images/alice-256.png) |
+| `bob` | ![Bob at 32 pixels](docs/images/bob-32.png) | ![Bob at 64 pixels](docs/images/bob-64.png) | ![Bob at 128 pixels](docs/images/bob-128.png) | ![Bob at 256 pixels](docs/images/bob-256.png) |
+
+Use `--thumbnail` in the CLI to reproduce a sample.
+
+```sh
+identicon --seed bob --size 64 --thumbnail -o bob-64.png
+```
+
+The thumbnail layout rounds cell boundaries to whole pixels. Cell widths
+and heights can differ by one pixel. For uniform squares, use
+`Layout::for_profile` or set the margin explicitly with `Layout::new`.
+
+### Pattern profiles
+
+`AvatarV1` is the default. Choose `DenseV1` for a finer 27 × 27 grid.
+For a GitHub-style silhouette, `BlocksV1` adds small markings to a 5 × 5
+pattern. `ClassicV1` keeps the squares solid and repeats shapes more often.
+
+| Profile | `alice` | `bob` | Mirrored pattern bits |
+| --- | :---: | :---: | ---: |
+| `BlocksV1` | ![Alice with detail](docs/images/alice-blocks.png) | ![Bob with detail](docs/images/bob-blocks.png) | 125 |
+| `ClassicV1` | ![Alice on a flat grid](docs/images/alice-classic.png) | ![Bob on a flat grid](docs/images/bob-classic.png) | 15 |
+
+### Minimum pattern capacity
+
+Use `require_pattern_bits` to reject a configuration with too few pattern
+bits. The check excludes color. This example renders the `BlocksV1` sample
+above and requires at least 120 bits.
 
 ```rust
-use identicons::{VisualConfig, VisualProfile};
+use identicons::{Layout, PngFormat, Renderer, VisualConfig, VisualProfile};
 
 fn main() -> Result<(), Box<dyn std::error::Error>> {
     let config = VisualConfig::default()
@@ -101,60 +117,43 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
         .require_pattern_bits(120)
         .ok_or("profile must encode at least 120 pattern bits")?;
     let avatar = config.derive(b"", b"alice");
-    std::fs::write("blocks.png", avatar.to_png()?)?;
+    let layout = Layout::for_thumbnail(160, config.profile)?;
+    let renderer = Renderer::new(&avatar, layout)?;
+    std::fs::write("blocks.png", renderer.to_png(PngFormat::Rgb8)?)?;
     Ok(())
 }
 ```
 
-### Rendering at small sizes
-
-For a 32-pixel avatar, `Layout::new(32, 1)` fits two pixels per cell
-with the default profile. The automatic proportional margin leaves room
-for one pixel per cell. For larger batches, reuse a caller-owned buffer
-or stream rows to keep peak memory bounded.
-
-For customization and rendering options, see the
-[API documentation](https://docs.rs/identicons).
-
 ## Cargo features
 
-No features are enabled by default.
+The default build is allocation-free and supports `no_std`. It includes
+SHA3-512 identity derivation, namespaces and rendering into caller-owned
+RGB8, RGBA8 and packed one-bit buffers.
 
-| Feature | Description |
+| Feature | Adds |
 | --- | --- |
 | `alloc` | Owned RGB buffers and ASCII strings |
 | `std` | Standard library support, including `alloc` |
-| `png` | PNG encoding, including `std` |
+| `png` | RGB8 and indexed PNG encoding, including `std` |
 | `svg` | Allocation-free SVG output |
 
-## Command-line interface
+## Compatibility and security
 
-The [`identicons-cli`](https://crates.io/crates/identicons-cli) crate
-provides the `identicon` executable.
+The [V1 specification](https://github.com/ekkolon/identicons/blob/main/docs/formats.md) defines how a namespace, seed
+and visual settings map to pixels. Use stable, opaque identifiers as
+seeds. Separate namespaces let you give the same identifier different
+avatars in different contexts.
 
-```sh
-cargo install identicons-cli --version '=0.2.0' --locked
-identicon --seed alice -o alice.png
-```
+Similar shapes can be hard to distinguish, especially after cropping or
+resizing. The [collision model](https://github.com/ekkolon/identicons/blob/main/docs/formats.md#collision-model) covers
+exact pixel matches. Never use an avatar to authenticate a user.
 
-See the [CLI documentation](https://github.com/ekkolon/identicons/tree/main/cli)
-for available options and examples.
-
-## Security and compatibility
-
-Identicons are not proofs of identity. Different inputs may produce identical
-or visually similar avatars. For digest comparisons, compare the full
-`IdentityDigest` against a trusted reference. Digests do not conceal guessable
-inputs and must not be used for password storage or authentication.
-
-See the [V1 specification](https://github.com/ekkolon/identicons/blob/main/docs/formats.md)
-for compatibility guarantees and the
-[security policy](https://github.com/ekkolon/identicons/blob/main/SECURITY.md)
-for security considerations and vulnerability reporting.
+A public avatar or digest can expose guessable inputs. See the
+[security policy](https://github.com/ekkolon/identicons/blob/main/SECURITY.md) for guidance and vulnerability reporting.
 
 ## License
 
-Licensed under either of the following, at your option:
+You may use this software under either license.
 
 - [Apache License, Version 2.0](LICENSE-APACHE)
 - [MIT License](LICENSE-MIT)

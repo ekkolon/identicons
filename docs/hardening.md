@@ -28,9 +28,9 @@ features and tests all seven nonempty effective feature combinations.
 The downstream job also tests fresh consumers of the packaged library on
 Rust 1.85 and stable, without using the workspace lockfile.
 CI treats rustdoc warnings as errors and lints the Markdown documentation.
-It checks repository-relative links,
-heading anchors and image references, executes the packaged README's Rust
-quick start and checks the CLI's documented commands and JSON output.
+It checks repository-relative links, heading anchors and image references,
+runs every Rust example from the packaged README and checks the CLI's
+documented commands and JSON output.
 
 | Change | Additional checks |
 | --- | --- |

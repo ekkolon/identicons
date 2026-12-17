@@ -24,6 +24,8 @@ def main(binary):
             "compact", "-o", "small.png")
         assert (Path(work) / "small.png").read_bytes().startswith(b"\x89PNG\r\n\x1a\n")
         assert run("--seed", "alice", "--format", "svg", "-o", "-").startswith(b"<svg ")
+        run("--seed", "bob", "--size", "64", "--thumbnail", "-o", "bob-64.png")
+        assert (Path(work) / "bob-64.png").read_bytes().startswith(b"\x89PNG\r\n\x1a\n")
         run("--seed", "alice", "--profile", "blocks", "--min-pattern-bits", "120",
             "--thumbnail", "--size", "128", "-o", "blocks.png")
         assert (Path(work) / "blocks.png").read_bytes().startswith(b"\x89PNG\r\n\x1a\n")
