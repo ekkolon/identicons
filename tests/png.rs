@@ -187,21 +187,37 @@ fn readme_avatars_match_v1_default_pixels() {
         ),
     ] {
         let icon = Identicon::from_seed(seed);
-        let mut decoder = png::Decoder::new(std::io::Cursor::new(bytes));
-        decoder.set_transformations(png::Transformations::EXPAND);
-        let mut reader = decoder.read_info().unwrap();
-        let mut pixels = vec![0; reader.output_buffer_size().unwrap()];
-        let frame = reader.next_frame(&mut pixels).unwrap();
-        assert_eq!(
-            (frame.width as usize, frame.height as usize),
-            (IMAGE_SIZE, IMAGE_SIZE)
-        );
-        assert_eq!(frame.color_type, png::ColorType::Rgb);
-        assert_eq!(
-            &pixels[..frame.buffer_size()],
-            Renderer::with_default_layout(&icon).render_rgb().unwrap()
-        );
+        assert_readme_pixels(bytes, &Renderer::with_default_layout(&icon));
     }
+}
+
+#[test]
+fn readme_thumbnails_match_alice_at_native_sizes() {
+    use identicons::{Layout, VisualProfile};
+
+    let icon = Identicon::from_seed(b"alice");
+    let images: [(u32, &[u8]); 4] = [
+        (32, include_bytes!("../docs/images/alice-32.png")),
+        (64, include_bytes!("../docs/images/alice-64.png")),
+        (128, include_bytes!("../docs/images/alice-128.png")),
+        (256, include_bytes!("../docs/images/alice-256.png")),
+    ];
+    for (edge, bytes) in images {
+        let layout = Layout::for_thumbnail(edge, VisualProfile::AvatarV1).unwrap();
+        assert_readme_pixels(bytes, &Renderer::new(&icon, layout).unwrap());
+    }
+}
+
+fn assert_readme_pixels(bytes: &[u8], renderer: &Renderer<'_>) {
+    let mut decoder = png::Decoder::new(std::io::Cursor::new(bytes));
+    decoder.set_transformations(png::Transformations::EXPAND);
+    let mut reader = decoder.read_info().unwrap();
+    let mut pixels = vec![0; reader.output_buffer_size().unwrap()];
+    let frame = reader.next_frame(&mut pixels).unwrap();
+    assert_eq!(frame.width, renderer.edge());
+    assert_eq!(frame.height, renderer.edge());
+    assert_eq!(frame.color_type, png::ColorType::Rgb);
+    assert_eq!(&pixels[..frame.buffer_size()], renderer.render_rgb().unwrap());
 }
 
 #[test]

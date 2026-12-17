@@ -24,6 +24,15 @@ The seeds `alice` and `bob`, rendered using the default configuration.
 
 <!-- markdownlint-enable MD033 -->
 
+### Alice at different sizes
+
+Each image uses the same `alice` seed and the thumbnail layout.
+The cells stay square and the border adjusts to fit each size.
+
+| 32 × 32 | 64 × 64 | 128 × 128 | 256 × 256 |
+| :---: | :---: | :---: | :---: |
+| ![Alice at 32 pixels](docs/images/alice-32.png) | ![Alice at 64 pixels](docs/images/alice-64.png) | ![Alice at 128 pixels](docs/images/alice-128.png) | ![Alice at 256 pixels](docs/images/alice-256.png) |
+
 ## Features
 
 - Allocation-free `no_std` core with no default features
