@@ -3,7 +3,7 @@
 Create a PNG or SVG avatar from a number, a string or the contents of a file.
 The command runs locally and writes a PNG by default.
 
-## Getting started
+## Installation
 
 Install [`identicons-cli`](https://crates.io/crates/identicons-cli) with
 Rust 1.85 or later, then generate a 420 × 420 pixel PNG.
@@ -15,7 +15,7 @@ identicon --seed alice -o alice.png
 
 The executable is called `identicon`. Run `identicon --help` for all options.
 
-## Input sources
+## Choose one input
 
 | Input | Example | Default output |
 | --- | --- | --- |
@@ -46,7 +46,7 @@ identicon 42 --namespace app.accounts -o account.png
 identicon --seed 42 --namespace app.names -o username.png
 ```
 
-## Image settings
+## Customise the image
 
 The default profile uses a mirrored 15 × 15 grid on a light background.
 This command selects a denser grid and a dark background.
@@ -73,7 +73,7 @@ identicon --seed alice --profile dense --theme dark --size 128 -o dense.png
 | `--compression` | `fast` or `compact` for PNG output | `fast` |
 | `--namespace` | UTF-8 text | Empty string |
 
-### Profiles and pattern capacity
+### Pattern capacity
 
 | Profile | Grid | Mirrored bits | Bits without symmetry |
 | --- | ---: | ---: | ---: |
@@ -128,7 +128,7 @@ Use `RRGGBB` or `#RRGGBB` and quote the leading `#` in a shell.
 identicon --seed alice --foreground '#17365d,#722040' --background ffffff -o custom.png
 ```
 
-## Output files and pipes
+## Write a file or pipe the result
 
 `--format` selects the encoder regardless of the filename. Both PNG
 formats decode to the same RGB pixels. Indexed PNG uses one bit per pixel.
@@ -154,7 +154,7 @@ Use `--in-place` only when you need a direct write, such as writing through
 a symlink. A direct write can truncate an existing file or leave a partial
 image on failure. It cannot be combined with `--force`.
 
-## Inspecting an avatar
+## Inspect an avatar
 
 ```sh
 identicon --seed alice --info
