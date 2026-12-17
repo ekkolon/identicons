@@ -217,7 +217,10 @@ fn assert_readme_pixels(bytes: &[u8], renderer: &Renderer<'_>) {
     assert_eq!(frame.width, renderer.edge());
     assert_eq!(frame.height, renderer.edge());
     assert_eq!(frame.color_type, png::ColorType::Rgb);
-    assert_eq!(&pixels[..frame.buffer_size()], renderer.render_rgb().unwrap());
+    assert_eq!(
+        &pixels[..frame.buffer_size()],
+        renderer.render_rgb().unwrap()
+    );
 }
 
 #[test]
