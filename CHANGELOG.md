@@ -1,5 +1,11 @@
 # Changelog
 
+## 0.2.1
+
+### Features
+
+- add block profiles, capacity checks and thumbnails (#9)
+
 ## 0.2.0
 
 ### Release and CI
