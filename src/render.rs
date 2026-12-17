@@ -7,6 +7,7 @@ use crate::{DEFAULT_EDGE, DEFAULT_MARGIN, IMAGE_SIZE, Identicon, MARGIN, VisualP
 pub struct Layout {
     edge: u32,
     margin: u32,
+    distribute: bool,
 }
 
 impl Layout {
@@ -37,7 +38,11 @@ impl Layout {
             .and_then(|pixels| pixels.checked_mul(3))
             .filter(|&bytes| isize::try_from(bytes).is_ok())
             .ok_or(LayoutError(LayoutErrorKind::BufferSize))?;
-        Ok(Self { edge, margin })
+        Ok(Self {
+            edge,
+            margin,
+            distribute: false,
+        })
     }
 
     /// Fit a V1 profile at the requested edge with proportional margins.
@@ -62,6 +67,26 @@ impl Layout {
             edge,
             (edge / (DEFAULT_EDGE / DEFAULT_MARGIN)).min(available / 2),
         )
+    }
+
+    /// Fit a centered thumbnail with a border of roughly one pixel per 32.
+    ///
+    /// Rounds grid boundaries to the nearest pixel. Cell widths and heights
+    /// can differ by one pixel when the grid does not divide the inner edge.
+    /// Both axes use the same boundaries, preserving reflection symmetry.
+    /// Use [`Self::for_profile`] for uniform square cells.
+    ///
+    /// # Errors
+    ///
+    /// Returns an error if the edge is unsupported or the grid cannot fit.
+    pub fn for_thumbnail(edge: u32, profile: VisualProfile) -> Result<Self, LayoutError> {
+        let mut layout = Self::new(edge, 0)?;
+        layout.validate_for(profile)?;
+        let grid =
+            u32::try_from(profile.grid()).map_err(|_| LayoutError(LayoutErrorKind::BufferSize))?;
+        layout.margin = ((edge + 16) / 32).min((edge - grid) / 2);
+        layout.distribute = true;
+        Ok(layout)
     }
 
     /// Check that the selected profile fits before deriving an identity.
@@ -102,6 +127,7 @@ impl Default for Layout {
         Self {
             edge: DEFAULT_EDGE,
             margin: DEFAULT_MARGIN,
+            distribute: false,
         }
     }
 }
@@ -247,12 +273,16 @@ impl core::error::Error for RenderError {}
 pub struct Renderer<'a> {
     icon: &'a Identicon,
     edge: u32,
-    pitch: usize,
+    step: usize,
     origin: usize,
 }
 
 impl<'a> Renderer<'a> {
-    /// Resolve a layout with uniform, square cells and no cropping.
+    // 16 fractional bits keep even the largest supported coordinate
+    // (8192 pixels) well within a 32-bit usize.
+    const UNIT: usize = 1 << 16;
+
+    /// Resolve a layout without cropping any cells.
     ///
     /// Left and top margins get the smaller half of an odd remainder.
     /// Right and bottom margins then have one extra pixel.
@@ -262,25 +292,50 @@ impl<'a> Renderer<'a> {
     /// Returns an error if a cell would occupy less than one pixel.
     pub fn new(icon: &'a Identicon, layout: Layout) -> Result<Self, LayoutError> {
         let available = layout.drawing_width(icon.pattern().grid())?;
-        Ok(Self::resolve(icon, layout.edge, available))
+        Ok(Self::resolve(
+            icon,
+            layout.edge,
+            available,
+            layout.distribute,
+        ))
     }
 
     /// Resolve the default size of 420 pixels with a minimum 30-pixel margin.
     #[must_use]
     pub fn with_default_layout(icon: &'a Identicon) -> Self {
-        Self::resolve(icon, DEFAULT_EDGE, IMAGE_SIZE - MARGIN * 2)
+        Self::resolve(icon, DEFAULT_EDGE, IMAGE_SIZE - MARGIN * 2, false)
     }
 
-    fn resolve(icon: &'a Identicon, edge: u32, available: usize) -> Self {
+    fn resolve(icon: &'a Identicon, edge: u32, available: usize, distribute: bool) -> Self {
         let grid = icon.pattern().grid();
-        let pitch = available / grid;
-        let origin = (edge as usize - pitch * grid) / 2;
+        // One division per layout. Truncation shifts a boundary by less
+        // than 27/65536 px. For an odd grid of at most 27 cells the closest
+        // exact boundary to a half-pixel tie is at least 1/54 px away.
+        // Rounding therefore gives the exact same integer at every edge.
+        let (step, span) = if distribute {
+            (available * Self::UNIT / grid, available)
+        } else {
+            let pitch = available / grid;
+            (pitch * Self::UNIT, pitch * grid)
+        };
         Self {
             icon,
             edge,
-            pitch,
-            origin,
+            step,
+            origin: (edge as usize - span) / 2,
         }
+    }
+
+    fn boundary(&self, index: usize) -> usize {
+        self.origin + (index * self.step + Self::UNIT / 2) / Self::UNIT
+    }
+
+    fn cell_size(&self, index: usize) -> usize {
+        self.boundary(index + 1) - self.boundary(index)
+    }
+
+    fn spans(&self, bits: u32) -> impl Iterator<Item = (usize, usize)> + '_ {
+        foreground_runs(bits).map(|(start, len)| (self.boundary(start), self.boundary(start + len)))
     }
 
     /// Full edge length in pixels.
@@ -501,10 +556,8 @@ impl<'a> Renderer<'a> {
         }
         let [r, g, b] = self.icon.color();
         let foreground = [r, g, b, 255];
-        for (column, run) in foreground_runs(bits) {
-            let start = (self.origin + column * self.pitch) * 4;
-            let end = start + run * self.pitch * 4;
-            for pixel in output[start..end].chunks_exact_mut(4) {
+        for (start, end) in self.spans(bits) {
+            for pixel in output[start * 4..end * 4].chunks_exact_mut(4) {
                 pixel.copy_from_slice(&foreground);
             }
         }
@@ -512,17 +565,12 @@ impl<'a> Renderer<'a> {
 
     fn paint_image(&self, output: &mut [u8]) {
         let stride = self.rgb_row_len();
-        let band_len = stride * self.pitch;
-        let (top, output) = output.split_at_mut(stride * self.origin);
-        let (image, bottom) = output.split_at_mut(band_len * self.icon.pattern().grid());
-        self.paint_repeat(top, 0);
-        for (band, &bits) in image
-            .chunks_exact_mut(band_len)
-            .zip(self.icon.pattern().rows())
-        {
-            self.paint_repeat(band, bits);
+        let mut start = 0;
+        for (bits, repeat) in self.bands() {
+            let end = start + repeat * stride;
+            self.paint_repeat(&mut output[start..end], bits);
+            start = end;
         }
-        self.paint_repeat(bottom, 0);
     }
 
     /// Render an entire image into a newly allocated RGB8 buffer.
@@ -537,7 +585,7 @@ impl<'a> Renderer<'a> {
         output.try_reserve_exact(length)?;
         // One- and two-scanline bands offer little reuse. A single
         // zero-fill keeps the short-row path cheaper.
-        if self.pitch <= 2 {
+        if self.step < 3 * Self::UNIT {
             output.resize(length, 0);
             self.paint_image(&mut output);
             return Ok(output);
@@ -577,10 +625,13 @@ impl<'a> Renderer<'a> {
 
     fn row_bits(&self, row: usize) -> u32 {
         let cells = self.icon.pattern().rows();
-        row.checked_sub(self.origin)
-            .and_then(|inner| cells.get(inner / self.pitch))
-            .copied()
-            .unwrap_or_default()
+        let Some(inner) = row.checked_sub(self.origin) else {
+            return 0;
+        };
+        // Invert rounded boundaries by sampling the pixel center.
+        let span = self.boundary(cells.len()) - self.origin;
+        let index = (inner * cells.len() + cells.len() / 2) / span;
+        cells.get(index).copied().unwrap_or_default()
     }
 
     fn paint_bits(&self, bits: u32, output: &mut [u8]) {
@@ -589,31 +640,13 @@ impl<'a> Renderer<'a> {
             fill(output, bg);
             return;
         }
-        let span = self.pitch * 3;
-        let cells = self.icon.pattern().grid();
-        let (left, output) = output.split_at_mut(self.origin * 3);
-        let (image, right) = output.split_at_mut(cells * span);
-        fill(left, bg);
-        fill(right, bg);
-
-        // A cell run can reuse the same paint colour across a contiguous span.
-        let mut remaining = cells;
-        let mut bits = bits;
-        let mut image = image;
-        while remaining != 0 {
-            let foreground = bits & 1 != 0;
-            let run = if foreground {
-                bits.trailing_ones()
-            } else {
-                bits.trailing_zeros()
-            };
-            let run = (run as usize).min(remaining);
-            let (pixels, rest) = image.split_at_mut(run * span);
-            fill(pixels, if foreground { self.icon.color() } else { bg });
-            bits >>= run;
-            image = rest;
-            remaining -= run;
+        let mut cursor = 0;
+        for (start, end) in self.spans(bits) {
+            fill(&mut output[cursor..start * 3], bg);
+            fill(&mut output[start * 3..end * 3], self.icon.color());
+            cursor = end * 3;
         }
+        fill(&mut output[cursor..], bg);
     }
 
     /// Return a display value that formats the SVG directly into its writer.
@@ -641,13 +674,11 @@ impl<'a> Renderer<'a> {
              viewBox=\"0 0 {edge} {edge}\" shape-rendering=\"crispEdges\"><path fill=\"#{br:02x}{bg:02x}{bb:02x}\" \
              d=\"M0 0h{edge}v{edge}H0z\"/><path fill=\"#{fr:02x}{fg:02x}{fb:02x}\" d=\""
         )?;
-        let pitch = self.pitch;
         for (row, &bits) in self.icon.pattern().rows().iter().enumerate() {
-            let y = self.origin + row * pitch;
-            for (column, run) in foreground_runs(bits) {
-                let x = self.origin + column * pitch;
-                let width = run * pitch;
-                write_svg_run(output, [x, y, width, pitch, x])?;
+            let y = self.boundary(row);
+            let height = self.cell_size(row);
+            for (x, end) in self.spans(bits) {
+                write_svg_run(output, [x, y, end - x, height, x])?;
             }
         }
         output.write_str("\"/></svg>")
@@ -768,20 +799,25 @@ impl<'a> Renderer<'a> {
         stream.finish().map_err(PngError::encode)?;
         writer.finish().map_err(PngError::encode)
     }
+
     fn bands(&self) -> impl Iterator<Item = (u32, usize)> + '_ {
         let cells = self.icon.pattern().rows();
-        let bottom = self.edge as usize - self.origin - cells.len() * self.pitch;
+        let bottom = self.edge as usize - self.boundary(cells.len());
         core::iter::once((0, self.origin))
-            .chain(cells.iter().map(|&bits| (bits, self.pitch)))
+            .chain(
+                cells
+                    .iter()
+                    .enumerate()
+                    .map(|(row, &bits)| (bits, self.cell_size(row))),
+            )
             .chain(core::iter::once((0, bottom)))
             .filter(|&(_, repeat)| repeat != 0)
     }
 
     fn paint_indices(&self, bits: u32, output: &mut [u8]) {
         output.fill(0);
-        for (column, run) in foreground_runs(bits) {
-            let start = self.origin + column * self.pitch;
-            let end = start + run * self.pitch - 1;
+        for (start, limit) in self.spans(bits) {
+            let end = limit - 1;
             let first_byte = start / 8;
             let last_byte = end / 8;
             // PNG stores the leftmost pixel in the most significant bit.
@@ -1057,6 +1093,41 @@ impl core::error::Error for PngError {
             PngIssue::Scanline(err) => Some(err),
             PngIssue::Encoding(err) => Some(err),
             PngIssue::Io(err) => Some(err),
+        }
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::{Layout, Renderer};
+    use crate::{VisualConfig, VisualProfile};
+
+    #[test]
+    fn rounded_boundaries_are_symmetric_and_cover_every_cell() {
+        for profile in [
+            VisualProfile::AvatarV1,
+            VisualProfile::DenseV1,
+            VisualProfile::BlocksV1,
+            VisualProfile::ClassicV1,
+        ] {
+            let icon = VisualConfig::default()
+                .with_profile(profile)
+                .derive(b"", b"");
+            let grid = profile.grid();
+            for edge in u32::try_from(grid).unwrap()..=Layout::MAX_EDGE {
+                let layout = Layout::for_thumbnail(edge, profile).unwrap();
+                let renderer = Renderer::new(&icon, layout).unwrap();
+                let margin = layout.margin() as usize;
+                let span = edge as usize - 2 * margin;
+                for i in 0..grid {
+                    let start = renderer.boundary(i);
+                    let end = renderer.boundary(i + 1);
+                    assert_eq!(start, margin + (i * span + grid / 2) / grid);
+                    assert_eq!(start + renderer.boundary(grid - i), edge as usize);
+                    assert_eq!(end - start, renderer.cell_size(i));
+                    assert!(start < end);
+                }
+            }
         }
     }
 }

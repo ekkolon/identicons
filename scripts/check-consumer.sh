@@ -13,8 +13,11 @@ package="$work/identicons-$version"
 for name in LICENSE-MIT LICENSE-APACHE README.md; do
     test -f "$package/$name"
 done
-test -f "$package/docs/images/alice.png"
-test -f "$package/docs/images/bob.png"
+for seed in alice bob; do
+    for suffix in "" -32 -64 -128 -256 -blocks -classic; do
+        test -f "$package/docs/images/$seed$suffix.png"
+    done
+done
 grep -Fq 'license = "MIT OR Apache-2.0"' "$package/Cargo.toml"
 
 for toolchain in 1.85.0 stable; do
@@ -40,7 +43,7 @@ EOF
     cat > "$consumer/src/lib.rs" <<'EOF'
 #[test]
 fn downstream_usage() {
-    use identicons::{Identicon, Layout, Renderer, VisualConfig, VisualProfile};
+    use identicons::{Layout, Renderer, VisualConfig, VisualProfile};
 
     let config = VisualConfig::default().with_profile(VisualProfile::AvatarV1);
     let icon = config.derive(b"example.users", b"alice");
@@ -58,25 +61,23 @@ fn downstream_usage() {
 }
 EOF
     mkdir -p "$consumer/examples"
-    # Compile and execute the exact Rust quick-start block from the packaged README.
-    python3 - "$package/README.md" "$consumer/examples/readme.rs" <<'PY'
+    # Run every Rust example as shipped in the published documentation.
+    python3 - "$package/README.md" "$consumer" <<'PY'
 import re
 import sys
 from pathlib import Path
 
 readme = Path(sys.argv[1]).read_text(encoding="utf-8")
-example = re.search(r"^```rust\n(.*?)^```$", readme, re.MULTILINE | re.DOTALL)
-if example is None:
-    raise SystemExit("README Rust example missing")
-Path(sys.argv[2]).write_text(example.group(1), encoding="utf-8")
+consumer = Path(sys.argv[2])
+examples = re.findall(r"^```rust\n(.*?)^```$", readme, re.MULTILINE | re.DOTALL)
+if not examples:
+    raise SystemExit("README Rust examples missing")
+with (consumer / "Cargo.toml").open("a", encoding="utf-8") as manifest:
+    for index, code in enumerate(examples):
+        name = f"readme_{index}"
+        (consumer / "examples" / f"{name}.rs").write_text(code, encoding="utf-8")
+        manifest.write(f'\n[[example]]\nname = "{name}"\nrequired-features = ["png"]\n')
 PY
-    # The quick start deliberately requires PNG; do not build it with other features.
-    cat >> "$consumer/Cargo.toml" <<'EOF'
-
-[[example]]
-name = "readme"
-required-features = ["png"]
-EOF
     (
         cd "$consumer"
         # Deliberately do not copy the repository lockfile. Resolve dependencies
@@ -85,8 +86,11 @@ EOF
         for features in alloc std png svg alloc,svg std,svg png,svg; do
             cargo "+$toolchain" test --locked --no-default-features --features "$features"
         done
-        cargo "+$toolchain" run --locked --features png --example readme
+        for example in examples/readme_*.rs; do
+            cargo "+$toolchain" run --locked --features png --example "$(basename "$example" .rs)"
+        done
         test -s alice.png
+        test -s blocks.png
     )
 done
 

@@ -3,7 +3,10 @@
 import argparse
 import json
 import os
+import re
 import subprocess
+import sys
+import time
 from pathlib import Path
 
 from release_artifacts import digest, load_evidence, publication_plan
@@ -52,6 +55,29 @@ def check_release(release, tag, prerelease):
         raise ValueError("release tag or prerelease flag differs from intent")
     if not release.get("draft") and release.get("immutable") is not True:
         raise ValueError("existing published release is not immutable")
+
+
+def verify_release(tag, repo):
+    """Allow GitHub to index the attestation after publishing an immutable release."""
+    pending = re.compile(
+        rf"no attestations for tag {re.escape(tag)} \(sha256:[0-9a-f]{{64}}\)"
+    )
+    command = ["gh", "release", "verify", tag, "--repo", repo]
+    for delay in (2, 4, 8, 16, 30, None):
+        try:
+            result = subprocess.run(command, check=True, stderr=subprocess.PIPE, text=True)
+        except subprocess.CalledProcessError as error:
+            message = (error.stderr or "").strip()
+            if message:
+                print(message, file=sys.stderr)
+            if delay is None or error.returncode != 1 or not pending.fullmatch(message):
+                raise
+            print(f"Waiting {delay}s for the release attestation", file=sys.stderr)
+            time.sleep(delay)
+        else:
+            if result.stderr:
+                print(result.stderr, file=sys.stderr, end="")
+            return
 
 
 def finalize(directory):
@@ -104,7 +130,7 @@ def finalize(directory):
         raise ValueError("release did not finalize with the complete asset set")
     # GitHub automatically issues a release attestation for immutable releases.
     # Verify both the release and the exact local bytes against it.
-    subprocess.run(["gh", "release", "verify", tag, "--repo", repo], check=True)
+    verify_release(tag, repo)
     for name in sorted(expected):
         subprocess.run(
             ["gh", "release", "verify-asset", tag, str(directory / name), "--repo", repo],

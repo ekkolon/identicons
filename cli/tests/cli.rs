@@ -609,3 +609,49 @@ fn metadata_is_not_emitted_when_image_publication_fails() {
         assert_eq!(std::fs::read(&path).unwrap(), b"preserve");
     }
 }
+
+#[test]
+fn thumbnail_matches_explicit_geometry_and_rejects_conflicting_margins() {
+    let render = |args: &[&str]| {
+        bin()
+            .args(["42", "--size", "32", "-o", "-"])
+            .args(args)
+            .output()
+            .unwrap()
+    };
+    let thumbnail = render(&["--thumbnail"]);
+    let explicit = render(&["--margin", "1"]);
+    assert!(thumbnail.status.success() && explicit.status.success());
+    assert_eq!(thumbnail.stdout, explicit.stdout);
+    assert_ne!(thumbnail.stdout, render(&[]).stdout);
+    let conflict = render(&["--thumbnail", "--margin", "1"]);
+    assert_eq!(conflict.status.code(), Some(2));
+    assert_eq!(conflict.stdout, [] as [u8; 0]);
+}
+
+#[test]
+fn minimum_pattern_bits_checks_the_selected_symmetry_before_reading_input() {
+    let rejected = bin()
+        .args(["--stdin-bytes", "1", "--profile", "classic"])
+        .args(["--min-pattern-bits", "120", "--info-json"])
+        .output()
+        .unwrap();
+    assert_eq!(rejected.status.code(), Some(2));
+    assert_eq!(rejected.stdout, [] as [u8; 0]);
+    assert!(String::from_utf8_lossy(&rejected.stderr).contains("provides 15"));
+
+    for (axis, minimum, accepted) in [
+        ("horizontal", "125", true),
+        ("vertical", "126", false),
+        ("none", "225", true),
+        ("none", "226", false),
+    ] {
+        let out = bin()
+            .args(["42", "--profile", "blocks", "--symmetry", axis])
+            .args(["--min-pattern-bits", minimum, "--info-json"])
+            .output()
+            .unwrap();
+        assert_eq!(out.status.success(), accepted);
+        assert_eq!(out.stdout.is_empty(), !accepted);
+    }
+}

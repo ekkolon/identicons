@@ -42,6 +42,7 @@ pub(super) struct Options {
     pub(super) format: Option<Format>,
     pub(super) compression: Option<PngCompression>,
     pub(super) profile: Option<VisualProfile>,
+    pub(super) min_pattern_bits: Option<usize>,
     pub(super) symmetry: Option<Symmetry>,
     pub(super) theme: Option<Palette<'static>>,
     pub(super) foreground: Option<Vec<[u8; 3]>>,
@@ -49,6 +50,7 @@ pub(super) struct Options {
     pub(super) namespace: Option<String>,
     pub(super) edge: Option<u32>,
     pub(super) margin: Option<u32>,
+    pub(super) thumbnail: bool,
 }
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
@@ -77,6 +79,10 @@ enum Compression {
 enum Profile {
     Avatar,
     Dense,
+    /// Chunky silhouette with fine detail (125 bits mirrored).
+    Blocks,
+    /// Flat 5 × 5 grid (only 15 bits mirrored, frequent repeats).
+    Classic,
 }
 
 #[derive(Clone, Copy, Debug, ValueEnum)]
@@ -143,6 +149,10 @@ struct Cli {
     #[arg(long, value_enum)]
     profile: Option<Profile>,
 
+    /// Require this many pattern bits before blank handling, excluding colour (max 512).
+    #[arg(long)]
+    min_pattern_bits: Option<usize>,
+
     /// Pattern symmetry (default: horizontal).
     #[arg(long, value_enum)]
     symmetry: Option<Axis>,
@@ -166,6 +176,10 @@ struct Cli {
     /// Square edge length in pixels (default: 420).
     #[arg(long, value_name = "PX")]
     size: Option<u32>,
+
+    /// Fit the grid to a narrow border by rounding cell boundaries.
+    #[arg(long, conflicts_with = "margin")]
+    thumbnail: bool,
 
     /// Minimum margin in pixels (scaled by default).
     #[arg(long, value_name = "PX")]
@@ -234,7 +248,10 @@ pub(super) fn parse(args: impl Iterator<Item = OsString>) -> Result<Args, clap::
             profile: cli.profile.map(|value| match value {
                 Profile::Avatar => VisualProfile::AvatarV1,
                 Profile::Dense => VisualProfile::DenseV1,
+                Profile::Blocks => VisualProfile::BlocksV1,
+                Profile::Classic => VisualProfile::ClassicV1,
             }),
+            min_pattern_bits: cli.min_pattern_bits,
             symmetry: cli.symmetry.map(|value| match value {
                 Axis::Horizontal => Symmetry::Horizontal,
                 Axis::Vertical => Symmetry::Vertical,
@@ -249,6 +266,7 @@ pub(super) fn parse(args: impl Iterator<Item = OsString>) -> Result<Args, clap::
             namespace: cli.namespace,
             edge: cli.size,
             margin: cli.margin,
+            thumbnail: cli.thumbnail,
         },
     })
 }

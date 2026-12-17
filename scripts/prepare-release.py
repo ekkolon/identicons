@@ -8,7 +8,7 @@ from release_common import ROOT, check_version, git, release_notes, require_clea
 
 FILES = (
     "Cargo.toml", "cli/Cargo.toml", "fuzz/Cargo.toml", "Cargo.lock",
-    "fuzz/Cargo.lock", "README.md", "cli/README.md", "CHANGELOG.md",
+    "fuzz/Cargo.lock", "CHANGELOG.md",
 )
 GROUPS = (
     ("feat", "Features"), ("fix", "Fixes"), ("perf", "Performance"),
@@ -137,22 +137,6 @@ def prepare(root, version, ci=False):
                 contents[path], f'[[package]]\nname = "{name}"\nversion = "{old}"',
                 f'[[package]]\nname = "{name}"\nversion = "{version}"'
             )
-    for path in ("README.md", "cli/README.md"):
-        contents[path] = replace_once(
-            contents[path], f"cargo install identicons-cli --version '={old}' --locked",
-            f"cargo install identicons-cli --version '={version}' --locked"
-        )
-    contents["README.md"] = replace_once(
-        contents["README.md"], f"cargo add identicons@={old} --features png",
-        f"cargo add identicons@={version} --features png"
-    )
-    sentence = " This prerelease must be selected explicitly."
-    contents["README.md"] = contents["README.md"].replace(sentence, "")
-    if "-" in version:
-        contents["README.md"] = replace_once(
-            contents["README.md"], "Requires Rust 1.85 or later.",
-            "Requires Rust 1.85 or later." + sentence
-        )
     contents["CHANGELOG.md"] = replace_once(
         contents["CHANGELOG.md"], "# Changelog\n\n",
         f"# Changelog\n\n## {version}\n\n{notes}\n\n"

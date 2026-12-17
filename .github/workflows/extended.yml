@@ -6,6 +6,9 @@ on:
     paths:
       - 'fuzz/**'
       - 'scripts/review-visual.py'
+      - 'scripts/generate-vectors.py'
+      - 'scripts/generate-palette.py'
+      - 'scripts/review-palette.py'
       - '.github/workflows/extended.yml'
   schedule:
     - cron: "31 3 * * 1"
@@ -33,6 +36,7 @@ jobs:
       - uses: dtolnay/rust-toolchain@d915a31d3cb64096b97269d1c7dd6373c82e7d31
         with: { toolchain: stable }
       - run: cargo build --release --locked -p identicons-cli
+      - run: python3 scripts/review-palette.py
       - run: python3 scripts/review-visual.py target/release/identicon
 
   miri:

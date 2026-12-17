@@ -17,6 +17,12 @@ pub enum VisualProfile {
     AvatarV1 = 1,
     /// Visual format v1 with a 27 × 27 grid for larger display sizes.
     DenseV1 = 2,
+    /// A 5 × 5 silhouette with fine detail on a 25 × 25 grid.
+    /// Either reflection encodes 125 pattern bits.
+    BlocksV1 = 3,
+    /// A flat 5 × 5 grid. With reflection only 15 pattern bits are available.
+    /// Choose [`Self::BlocksV1`] when repeated shapes are a concern.
+    ClassicV1 = 4,
 }
 
 impl VisualProfile {
@@ -26,6 +32,8 @@ impl VisualProfile {
         match self {
             Self::AvatarV1 => 15,
             Self::DenseV1 => 27,
+            Self::BlocksV1 => 25,
+            Self::ClassicV1 => 5,
         }
     }
 }
@@ -40,7 +48,7 @@ pub enum Symmetry {
     Horizontal = 1,
     /// Mirror top to bottom across the centre row.
     Vertical = 2,
-    /// Encode each cell independently.
+    /// Draw the entire grid without reflection.
     None = 3,
 }
 
@@ -224,10 +232,39 @@ impl<'a> VisualConfig<'a> {
     /// Return the independent pattern and colour capacity before blank remapping.
     #[must_use]
     pub const fn capacity(self) -> VisualCapacity {
-        let (height, width) = self.encoded_dimensions();
+        let pattern_bits = match (self.profile, self.symmetry) {
+            (VisualProfile::BlocksV1, Symmetry::None) => 25 * 9,
+            (VisualProfile::BlocksV1, _) => 5 * (9 + 9 + 7),
+            _ => {
+                let (height, width) = self.encoded_dimensions();
+                height * width
+            }
+        };
         VisualCapacity {
-            pattern_bits: height * width,
+            pattern_bits,
             colors: self.palette.colors.len(),
+        }
+    }
+
+    /// Accept this configuration if it encodes at least `minimum` pattern bits.
+    ///
+    /// Apply this check after choosing a profile and symmetry. It counts bits
+    /// before blank handling, excludes colour and caps capacity at the 512-bit
+    /// identity digest. It cannot measure seed entropy or human recognition.
+    ///
+    /// ```
+    /// use identicons::{VisualConfig, VisualProfile};
+    ///
+    /// let config = VisualConfig::default().with_profile(VisualProfile::BlocksV1);
+    /// assert_eq!(config.require_pattern_bits(125), Some(config));
+    /// assert_eq!(config.require_pattern_bits(126), None);
+    /// ```
+    #[must_use]
+    pub const fn require_pattern_bits(self, minimum: usize) -> Option<Self> {
+        if minimum <= 512 && minimum <= self.capacity().pattern_bits {
+            Some(self)
+        } else {
+            None
         }
     }
 
@@ -250,7 +287,7 @@ impl<'a> VisualConfig<'a> {
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 #[non_exhaustive]
 pub struct VisualCapacity {
-    /// Independent pattern bits before the single blank remapping.
+    /// Independent pattern bits before any blank remapping.
     pub pattern_bits: usize,
     /// Count of equally likely foreground entries.
     pub colors: usize,
@@ -447,6 +484,9 @@ fn derive_pattern(identity: IdentityDigest, config: VisualConfig<'_>) -> Pattern
 }
 
 fn decode_pattern(bytes: &[u8; PATTERN_BYTES], config: VisualConfig<'_>) -> Pattern {
+    if config.profile == VisualProfile::BlocksV1 {
+        return decode_blocks(bytes, config.symmetry);
+    }
     let grid = config.profile.grid();
     let (height, width) = config.encoded_dimensions();
     let mut rows = [0; MAX_GRID];
@@ -476,6 +516,58 @@ fn decode_pattern(bytes: &[u8; PATTERN_BYTES], config: VisualConfig<'_>) -> Patt
     }
 }
 
+// A tile has a majority colour and two exceptions. Their shorter cyclic
+// distance identifies the first exception, so each code gives a distinct tile.
+fn detail_tile(word: u16, width: usize) -> u32 {
+    let cells = width * 5;
+    let code = usize::from(word >> 1) & if width == 3 { 63 } else { 255 };
+    let first = code % cells;
+    let second = (first + 1 + code / cells) % cells;
+    let base = u32::from(word & 1) * ((1 << cells) - 1);
+    base ^ (1 << first) ^ (1 << second)
+}
+
+fn decode_blocks(bytes: &[u8; PATTERN_BYTES], symmetry: Symmetry) -> Pattern {
+    let mut rows = [0_u32; MAX_GRID];
+    let mirrored = symmetry != Symmetry::None;
+    let columns = if mirrored { 3 } else { 5 };
+    let mut offset = 0_usize;
+    for band in rows[..25].chunks_exact_mut(5) {
+        for column in 0..columns {
+            // Centre tiles include the axis once. At most nine bits are
+            // needed at any alignment, so two bytes always suffice.
+            let width = if mirrored && column == 2 { 3 } else { 5 };
+            let start = offset / 8;
+            let word = u16::from_le_bytes([bytes[start], bytes[start + 1]]) >> (offset % 8);
+            offset += if width == 3 { 7 } else { 9 };
+            let mut tile = detail_tile(word, width);
+            for row in &mut *band {
+                *row |= (tile & ((1 << width) - 1)) << (column * 5);
+                tile >>= width;
+            }
+        }
+        if mirrored {
+            for row in band {
+                *row |= row.reverse_bits() >> (32 - 25);
+            }
+        }
+    }
+    if symmetry == Symmetry::Vertical {
+        let horizontal = rows;
+        rows.fill(0);
+        for (y, mut row) in horizontal.into_iter().enumerate() {
+            while row != 0 {
+                rows[row.trailing_zeros() as usize] |= 1 << y;
+                row &= row - 1;
+            }
+        }
+    }
+    Pattern {
+        profile: VisualProfile::BlocksV1,
+        rows,
+    }
+}
+
 fn visual_block(
     identity: IdentityDigest,
     config: VisualConfig<'_>,
@@ -494,8 +586,26 @@ mod tests {
     use super::{PATTERN_BYTES, Symmetry, VisualConfig, VisualProfile, decode_pattern};
 
     #[test]
+    fn every_tile_code_is_distinct_and_has_two_exceptions() {
+        for (width, count) in [(3, 128), (5, 512)] {
+            let mut tiles = std::collections::BTreeSet::new();
+            for word in 0..count {
+                let tile = super::detail_tile(word, width);
+                assert!(tiles.insert(tile));
+                let filled = tile.count_ones() as usize;
+                assert_eq!(filled, if word & 1 == 0 { 2 } else { 5 * width - 2 });
+                assert_eq!(tile >> (5 * width), 0);
+            }
+        }
+    }
+
+    #[test]
     fn every_pattern_bit_maps_to_exactly_its_independent_cell_and_reflection() {
-        for profile in [VisualProfile::AvatarV1, VisualProfile::DenseV1] {
+        for profile in [
+            VisualProfile::AvatarV1,
+            VisualProfile::DenseV1,
+            VisualProfile::ClassicV1,
+        ] {
             let n = profile.grid();
             for symmetry in [Symmetry::Horizontal, Symmetry::Vertical, Symmetry::None] {
                 let config = VisualConfig {

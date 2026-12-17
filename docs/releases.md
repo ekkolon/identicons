@@ -52,10 +52,13 @@ gh workflow run release-prepare.yml --ref main -f version=0.2.0-rc.1
 ```
 
 The workflow creates a release branch and PR with synchronized manifests,
-workspace and fuzz lockfiles, exact internal dependency requirements,
-installation examples and a changelog draft. It preserves external
-dependency versions and does not change Rust sources or conformance
-vectors. For a regular release, it carries forward the notes of earlier
+workspace and fuzz lockfiles, exact internal dependency requirements
+and a changelog draft. It leaves external dependency versions, Rust
+sources, conformance vectors and README installation commands unchanged.
+The commands install stable releases. Select prereleases explicitly
+when testing a release candidate.
+
+For a regular release, the workflow carries forward the notes of earlier
 prereleases of the same version. Review the generated notes, including
 breaking changes, compatibility and minimum supported Rust version.
 
@@ -141,6 +144,14 @@ in the original workflow run:
 ```sh
 gh run rerun <run-id> --failed
 ```
+
+GitHub may take a few seconds to expose a new release attestation.
+The finalizer retries only the missing-attestation message for the
+expected tag, with up to 60 seconds of cumulative delay. Other errors
+stop verification immediately. If indexing takes longer, inspect the
+release and retry the failed finalizer on the original run. Keep the
+signed tag and all published assets in place. Investigate signature
+and checksum failures before retrying.
 
 If a fresh dispatch is necessary, supply the original completed
 qualification run ID for the same signed tag. This also lets you reuse a

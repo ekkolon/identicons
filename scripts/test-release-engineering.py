@@ -32,7 +32,7 @@ class Repository(unittest.TestCase):
         self.temp = tempfile.TemporaryDirectory()
         self.addCleanup(self.temp.cleanup)
         self.root = Path(self.temp.name)
-        for path in prepare.FILES:
+        for path in (*prepare.FILES, "README.md", "cli/README.md"):
             dest = self.root / path
             dest.parent.mkdir(parents=True, exist_ok=True)
             shutil.copyfile(ROOT / path, dest)
@@ -81,6 +81,22 @@ class Repository(unittest.TestCase):
         self.assertIn("**Breaking:** correct behavior", text)
         self.assertIn("**Breaking:** change API", text)
         self.assertNotIn("old release preparation", text)
+
+    def test_install_commands_stay_unversioned_through_release_preparation(self):
+        paths = [self.root / name for name in ("README.md", "cli/README.md")]
+        originals = [path.read_text(encoding="utf-8") for path in paths]
+        self.assertIn("cargo add identicons --features png", originals[0].splitlines())
+        for text in originals:
+            self.assertIn("cargo install identicons-cli --locked", text.splitlines())
+
+        prerelease = self.next_version()
+        for version in (prerelease, prerelease.split("-", 1)[0]):
+            self.commit("feat: example change")
+            prepare.prepare(self.root, version)
+            for path, original in zip(paths, originals):
+                self.assertEqual(path.read_text(encoding="utf-8"), original)
+            self.git("commit", "-am", f"chore(release): prepare {version}")
+            self.git("tag", "v" + version)
 
     def test_prepare_after_abandoned_untagged_version(self):
         version = self.next_version()
@@ -166,8 +182,6 @@ class Repository(unittest.TestCase):
         text = (self.root / "CHANGELOG.md").read_text()
         self.assertIn("### Included prereleases", text)
         self.assertIn(f"#### {self.version}", text)
-        self.assertNotIn("This prerelease must be selected explicitly.",
-                         (self.root / "README.md").read_text())
 
     def test_annotated_signature_and_ancestry(self):
         self.git("tag", "-d", self.tag)
@@ -377,6 +391,31 @@ class Recovery(unittest.TestCase):
 
 
 class Finalization(unittest.TestCase):
+    def test_attestation_propagation(self):
+        message = f"no attestations for tag v0.2.0 (sha256:{'a' * 64})"
+        pending = subprocess.CalledProcessError(1, ["gh"], stderr=message)
+        with patch.object(finalize.time, "sleep") as sleep, patch.object(
+            finalize.subprocess, "run", side_effect=[pending, subprocess.CompletedProcess([], 0)]
+        ) as run:
+            finalize.verify_release("v0.2.0", "example/identicons")
+            sleep.assert_called_once_with(2)
+            self.assertEqual(run.call_args_list[0], run.call_args_list[1])
+
+        for error, attempts in (
+            (pending, 6),
+            (subprocess.CalledProcessError(1, ["gh"], stderr="invalid signature"), 1),
+            (subprocess.CalledProcessError(1, ["gh"], stderr=message + "\ninvalid digest"), 1),
+            (subprocess.CalledProcessError(1, ["gh"], stderr=message.replace("v0", "v1")), 1),
+            (subprocess.CalledProcessError(4, ["gh"], stderr=message), 1),
+        ):
+            with self.subTest(error=error.stderr), patch.object(finalize.time, "sleep") as sleep, \
+                    patch.object(finalize.subprocess, "run", side_effect=error) as run:
+                with self.assertRaises(subprocess.CalledProcessError):
+                    finalize.verify_release("v0.2.0", "example/identicons")
+                self.assertEqual(run.call_count, attempts)
+                self.assertEqual(sleep.call_count, attempts - 1)
+                self.assertLessEqual(sum(call.args[0] for call in sleep.call_args_list), 60)
+
     def test_asset_upload_plan_and_mismatches(self):
         expected = {"a.crate": "a" * 64, "SHA256SUMS": "b" * 64}
         asset = dict(name="a.crate", state="uploaded", digest="sha256:" + "a" * 64)
@@ -426,7 +465,7 @@ class Finalization(unittest.TestCase):
                     patch.object(finalize, "publication_plan", return_value=()), \
                     patch.object(finalize, "api", side_effect=api), \
                     patch.object(finalize, "gh", side_effect=upload) as gh, \
-                    patch.object(finalize.subprocess, "run") as verify:
+                    patch.object(finalize.subprocess, "run", return_value=subprocess.CompletedProcess([], 0)) as verify:
                 finalize.finalize(folder)
                 finalize.finalize(folder)
                 self.assertEqual(gh.call_count, 2)

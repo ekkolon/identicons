@@ -22,10 +22,11 @@ fuzz_target!(|bytes: &[u8]| {
     let _ = Layout::new(raw, u32::from(margin));
 
     let config = VisualConfig::new(
-        if flags & 1 == 0 {
-            VisualProfile::AvatarV1
-        } else {
-            VisualProfile::DenseV1
+        match flags & 0x41 {
+            0 => VisualProfile::AvatarV1,
+            1 => VisualProfile::DenseV1,
+            64 => VisualProfile::BlocksV1,
+            _ => VisualProfile::ClassicV1,
         },
         match (flags >> 1) & 3 {
             0 => Symmetry::Horizontal,
@@ -36,7 +37,13 @@ fuzz_target!(|bytes: &[u8]| {
     );
     let icon = Identicon::with_config(IdentityDigest::from_seed(seed), config);
     let edge = u32::from(size % 64 + 1);
-    let Ok(layout) = Layout::new(edge, u32::from(margin % 12)) else {
+    let thumbnail = flags & 32 != 0;
+    let layout = if thumbnail {
+        Layout::for_thumbnail(edge, config.profile)
+    } else {
+        Layout::new(edge, u32::from(margin % 12))
+    };
+    let Ok(layout) = layout else {
         return;
     };
     let Ok(renderer) = Renderer::new(&icon, layout) else {
@@ -59,14 +66,24 @@ fuzz_target!(|bytes: &[u8]| {
     let grid = icon.pattern().grid();
     let edge = edge as usize;
     let pitch = (edge - 2 * layout.margin() as usize) / grid;
-    let origin = (edge - grid * pitch) / 2;
+    let origin = if thumbnail {
+        layout.margin() as usize
+    } else {
+        (edge - grid * pitch) / 2
+    };
+    let span = if thumbnail {
+        edge - 2 * origin
+    } else {
+        grid * pitch
+    };
+    let cell = |pos: usize| (2 * (pos - origin) + 1) * grid / (2 * span);
     for (index, pixel) in image.chunks_exact(3).enumerate() {
         let (x, y) = (index % edge, index / edge);
         let filled = x >= origin
             && y >= origin
-            && icon
-                .pattern()
-                .is_filled((y - origin) / pitch, (x - origin) / pitch);
+            && x < origin + span
+            && y < origin + span
+            && icon.pattern().is_filled(cell(y), cell(x));
         let expected = if filled {
             icon.color()
         } else {
@@ -78,6 +95,9 @@ fuzz_target!(|bytes: &[u8]| {
     let stride = renderer.rgba_row_len() + usize::from(flags % 9);
     let mut rgba = vec![0xa5; stride * edge];
     renderer.render_rgba_strided(stride, &mut rgba).unwrap();
+    let mut rgba_row = vec![0; renderer.rgba_row_len()];
+    renderer.render_rgba_row(y, &mut rgba_row).unwrap();
+    assert_eq!(rgba_row, rgba[y * stride..y * stride + rgba_row.len()]);
     for (row, rgb) in rgba
         .chunks_exact(stride)
         .zip(image.chunks_exact(renderer.rgb_row_len()))
@@ -102,6 +122,9 @@ fuzz_target!(|bytes: &[u8]| {
     renderer
         .render_indexed_strided(stride, &mut indexed)
         .unwrap();
+    let mut packed = vec![0; row_len];
+    renderer.render_indexed_row(y, &mut packed).unwrap();
+    assert_eq!(packed, indexed[y * stride..y * stride + row_len]);
     for (row, rgb) in indexed
         .chunks_exact(stride)
         .zip(image.chunks_exact(renderer.rgb_row_len()))

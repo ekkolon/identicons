@@ -19,11 +19,33 @@ VISUAL_NAMESPACE = b"example.test"
 VISUAL_SEED = b"\0alice\xff"
 
 
-def visual(profile, symmetry, dark, edge, margin, colors):
-    grid = {1: 15, 2: 27}[profile]
+def block_cells(bits, symmetry):
+    """Expand each tile independently, then reflect and optionally transpose."""
+    cells = [[False] * 25 for _ in range(25)]
+    widths = (5, 5, 3) if symmetry != 3 else (5,) * 5
+    for ty in range(5):
+        for tx, width in enumerate(widths):
+            base = bool(bits & 1)
+            length = 6 if width == 3 else 8
+            code = (bits >> 1) % (1 << length)
+            bits >>= 1 + length
+            distance, start = divmod(code, 5 * width)
+            end = (start + distance + 1) % (5 * width)
+            for i in range(5 * width):
+                y, x = divmod(i, width)
+                cells[5 * ty + y][5 * tx + x] = base != (i in (start, end))
+    if symmetry != 3:
+        for row in cells:
+            row[13:] = reversed(row[:12])
+    return list(zip(*cells)) if symmetry == 2 else cells
+
+
+def visual(profile, symmetry, dark, edge, margin, colors, *,
+           namespace=VISUAL_NAMESPACE, seed=VISUAL_SEED):
+    grid = {1: 15, 2: 27, 3: 25, 4: 5}[profile]
     height = (grid + 1) // 2 if symmetry == 2 else grid
     width = (grid + 1) // 2 if symmetry == 1 else grid
-    digest = identity(VISUAL_NAMESPACE, VISUAL_SEED)
+    digest = identity(namespace, seed)
 
     def block(domain, counter):
         return sha3_512(
@@ -33,17 +55,20 @@ def visual(profile, symmetry, dark, edge, margin, colors):
         ).digest()
 
     bits = int.from_bytes(block(2, 0) + block(2, 1), "little")
-    cells = [[False] * grid for _ in range(grid)]
-    for y in range(height):
-        for x in range(width):
-            filled = bool(bits & (1 << (y * width + x)))
-            cells[y][x] = filled
-            if symmetry == 1:
-                cells[y][grid - x - 1] = filled
-            if symmetry == 2:
-                cells[grid - y - 1][x] = filled
-    if not any(map(any, cells)):
-        cells[grid // 2][grid // 2] = True
+    if profile == 3:
+        cells = block_cells(bits, symmetry)
+    else:
+        cells = [[False] * grid for _ in range(grid)]
+        for y in range(height):
+            for x in range(width):
+                filled = bool(bits & (1 << (y * width + x)))
+                cells[y][x] = filled
+                if symmetry == 1:
+                    cells[y][grid - x - 1] = filled
+                if symmetry == 2:
+                    cells[grid - y - 1][x] = filled
+        if not any(map(any, cells)):
+            cells[grid // 2][grid // 2] = True
     foreground = bytes(colors[block(3, 0)[0] % len(colors)])
     background = bytes([24 if dark else 240]) * 3
     pitch = (edge - 2 * margin) // grid
@@ -96,6 +121,12 @@ def vectors():
         (2, 1, 0, 128, 5),
         (2, 2, 1, 420, 30),
         (2, 3, 1, 79, 2),
+        (3, 1, 0, 32, 1),
+        (3, 2, 1, 127, 1),
+        (3, 3, 0, 25, 0),
+        (4, 1, 0, 32, 1),
+        (4, 2, 1, 16, 3),
+        (4, 3, 0, 5, 0),
     )
     visuals = [visual(*entry, dark if entry[2] else light) for entry in fixtures]
     document = {

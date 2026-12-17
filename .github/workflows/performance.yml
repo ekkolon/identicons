@@ -5,6 +5,7 @@ on:
     paths:
       - 'benches/**'
       - 'scripts/benchmark-report.py'
+      - 'scripts/benchmark-cli.py'
       - '.github/workflows/performance.yml'
 
 permissions:
@@ -25,6 +26,13 @@ jobs:
           sudo apt-get update
           sudo apt-get install -y --no-install-recommends time valgrind
       - run: python3 scripts/benchmark-report.py --output target/benchmark-report --allocations
+      - name: Measure the released CLI and the workspace build
+        run: |
+          set -euo pipefail
+          cargo install identicons-cli --version '=0.2.0' --locked --root "$RUNNER_TEMP/registry"
+          cargo build --release --locked -p identicons-cli
+          python3 scripts/benchmark-cli.py "$RUNNER_TEMP/registry/bin/identicon" | tee target/benchmark-report/registry-cli.json
+          python3 scripts/benchmark-cli.py target/release/identicon | tee target/benchmark-report/workspace-cli.json
       - name: Report timings and host information
         run: |
           cat target/benchmark-report/host.json
