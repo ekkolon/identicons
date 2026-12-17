@@ -88,7 +88,7 @@ fn rendering() {
                 renderer.render_rgb_into(black_box(&mut pixels)).unwrap();
             });
             let thumbnail = Layout::for_thumbnail(edge, profile).unwrap();
-            measure("RGB8 thumbnail with layout resolution", 4_000, || {
+            measure("RGB8 thumbnail with setup", 4_000, || {
                 Renderer::new(&icon, black_box(thumbnail))
                     .unwrap()
                     .render_rgb_into(black_box(&mut pixels))

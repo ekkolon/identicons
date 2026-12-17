@@ -94,6 +94,9 @@ fuzz_target!(|bytes: &[u8]| {
     let stride = renderer.rgba_row_len() + usize::from(flags % 9);
     let mut rgba = vec![0xa5; stride * edge];
     renderer.render_rgba_strided(stride, &mut rgba).unwrap();
+    let mut rgba_row = vec![0; renderer.rgba_row_len()];
+    renderer.render_rgba_row(y, &mut rgba_row).unwrap();
+    assert_eq!(rgba_row, rgba[y * stride..y * stride + rgba_row.len()]);
     for (row, rgb) in rgba
         .chunks_exact(stride)
         .zip(image.chunks_exact(renderer.rgb_row_len()))
@@ -118,6 +121,9 @@ fuzz_target!(|bytes: &[u8]| {
     renderer
         .render_indexed_strided(stride, &mut indexed)
         .unwrap();
+    let mut packed = vec![0; row_len];
+    renderer.render_indexed_row(y, &mut packed).unwrap();
+    assert_eq!(packed, indexed[y * stride..y * stride + row_len]);
     for (row, rgb) in indexed
         .chunks_exact(stride)
         .zip(image.chunks_exact(renderer.rgb_row_len()))

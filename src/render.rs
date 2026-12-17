@@ -273,13 +273,15 @@ impl core::error::Error for RenderError {}
 pub struct Renderer<'a> {
     icon: &'a Identicon,
     edge: u32,
-    // Bit i marks a cell one pixel wider and taller than the base pitch.
-    wide: u32,
-    pitch: usize,
+    step: usize,
     origin: usize,
 }
 
 impl<'a> Renderer<'a> {
+    // 16 fractional bits keep even the largest supported coordinate
+    // (8192 pixels) well within a 32-bit usize.
+    const UNIT: usize = 1 << 16;
+
     /// Resolve a layout without cropping any cells.
     ///
     /// Left and top margins get the smaller half of an odd remainder.
@@ -306,40 +308,30 @@ impl<'a> Renderer<'a> {
 
     fn resolve(icon: &'a Identicon, edge: u32, available: usize, distribute: bool) -> Self {
         let grid = icon.pattern().grid();
-        let pitch = available / grid;
-        let span = if distribute { available } else { pitch * grid };
-        let origin = (edge as usize - span) / 2;
-        let remainder = span - pitch * grid;
-        let mut wide = 0;
-        if remainder != 0 {
-            // Incremental nearest-integer rounding. Both V1 grids are odd,
-            // so no boundary can land on a half-pixel tie.
-            let mut error = grid / 2;
-            for cell in 0..grid {
-                error += remainder;
-                if error >= grid {
-                    wide |= 1 << cell;
-                    error -= grid;
-                }
-            }
-        }
+        // One division per layout. Truncation shifts a boundary by less
+        // than 27/65536 px. For an odd grid of at most 27 cells the closest
+        // exact boundary to a half-pixel tie is at least 1/54 px away.
+        // Rounding therefore gives the exact same integer at every edge.
+        let (step, span) = if distribute {
+            (available * Self::UNIT / grid, available)
+        } else {
+            let pitch = available / grid;
+            (pitch * Self::UNIT, pitch * grid)
+        };
         Self {
             icon,
             edge,
-            wide,
-            pitch,
-            origin,
+            step,
+            origin: (edge as usize - span) / 2,
         }
     }
 
-    // Each preceding wide cell advances the boundary by one extra pixel.
-    // The grid has at most 27 cells, so all shifts fit in u32.
     fn boundary(&self, index: usize) -> usize {
-        self.origin + index * self.pitch + (self.wide & ((1 << index) - 1)).count_ones() as usize
+        self.origin + (index * self.step + Self::UNIT / 2) / Self::UNIT
     }
 
     fn cell_size(&self, index: usize) -> usize {
-        self.pitch + ((self.wide >> index) & 1) as usize
+        self.boundary(index + 1) - self.boundary(index)
     }
 
     fn spans(&self, bits: u32) -> impl Iterator<Item = (usize, usize)> + '_ {
@@ -593,7 +585,7 @@ impl<'a> Renderer<'a> {
         output.try_reserve_exact(length)?;
         // One- and two-scanline bands offer little reuse. A single
         // zero-fill keeps the short-row path cheaper.
-        if self.pitch <= 2 {
+        if self.step < 3 * Self::UNIT {
             output.resize(length, 0);
             self.paint_image(&mut output);
             return Ok(output);
@@ -636,13 +628,9 @@ impl<'a> Renderer<'a> {
         let Some(inner) = row.checked_sub(self.origin) else {
             return 0;
         };
-        let index = if self.wide == 0 {
-            inner / self.pitch
-        } else {
-            // Invert rounded boundaries by sampling the pixel center.
-            let span = self.edge as usize - 2 * self.origin;
-            (inner * cells.len() + cells.len() / 2) / span
-        };
+        // Invert rounded boundaries by sampling the pixel center.
+        let span = self.boundary(cells.len()) - self.origin;
+        let index = (inner * cells.len() + cells.len() / 2) / span;
         cells.get(index).copied().unwrap_or_default()
     }
 
