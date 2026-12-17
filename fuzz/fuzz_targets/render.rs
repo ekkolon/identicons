@@ -36,7 +36,13 @@ fuzz_target!(|bytes: &[u8]| {
     );
     let icon = Identicon::with_config(IdentityDigest::from_seed(seed), config);
     let edge = u32::from(size % 64 + 1);
-    let Ok(layout) = Layout::new(edge, u32::from(margin % 12)) else {
+    let thumbnail = flags & 32 != 0;
+    let layout = if thumbnail {
+        Layout::for_thumbnail(edge, config.profile)
+    } else {
+        Layout::new(edge, u32::from(margin % 12))
+    };
+    let Ok(layout) = layout else {
         return;
     };
     let Ok(renderer) = Renderer::new(&icon, layout) else {
@@ -59,14 +65,24 @@ fuzz_target!(|bytes: &[u8]| {
     let grid = icon.pattern().grid();
     let edge = edge as usize;
     let pitch = (edge - 2 * layout.margin() as usize) / grid;
-    let origin = (edge - grid * pitch) / 2;
+    let origin = if thumbnail {
+        layout.margin() as usize
+    } else {
+        (edge - grid * pitch) / 2
+    };
+    let span = if thumbnail {
+        edge - 2 * origin
+    } else {
+        grid * pitch
+    };
+    let cell = |pos: usize| (2 * (pos - origin) + 1) * grid / (2 * span);
     for (index, pixel) in image.chunks_exact(3).enumerate() {
         let (x, y) = (index % edge, index / edge);
         let filled = x >= origin
             && y >= origin
-            && icon
-                .pattern()
-                .is_filled((y - origin) / pitch, (x - origin) / pitch);
+            && x < origin + span
+            && y < origin + span
+            && icon.pattern().is_filled(cell(y), cell(x));
         let expected = if filled {
             icon.color()
         } else {

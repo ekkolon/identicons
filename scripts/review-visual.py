@@ -6,6 +6,7 @@ measurements. Distances use binary masks and ignore colour. Box filtering is thr
 
 import argparse
 import json
+import re
 import statistics
 import subprocess
 from collections import Counter
@@ -60,18 +61,35 @@ def differential(binary):
                         raise ValueError(f"V1 mismatch: {profile}/{symmetry}/{theme}/{size}")
 
 
+def thumbnail_axis(grid, edge):
+    # Map each pixel center to the source grid independently of the Rust
+    # renderer, which rounds the grid boundaries and walks foreground runs.
+    border = min((edge + 16) // 32, (edge - grid) // 2)
+    span = edge - 2 * border
+    return [None] * border + [
+        (2 * pos + 1) * grid // (2 * span) for pos in range(span)
+    ] + [None] * border
+
+
 def check_thumbnail(binary, profile, grid, edge):
-    pitch = closest_pitch(grid, edge)
-    margin = (edge - pitch * grid) // 2
-    command = [str(binary), "42", "--profile", profile, "--size", str(edge), "-o", "-"]
-    image = subprocess.check_output([*command, "--thumbnail"])
-    if image != subprocess.check_output([*command, "--margin", str(margin)]):
+    command = [str(binary), "42", "--profile", profile, "--size", str(edge), "--thumbnail"]
+    rows = json.loads(subprocess.check_output([*command, "--info-json"]))["grid"]
+    svg = subprocess.check_output([*command, "--format", "svg", "-o", "-"], text=True)
+    path = svg.split(' d="')[2].split('"')[0]
+    axis = thumbnail_axis(grid, edge)
+    expected = {(x, y) for y, row in enumerate(axis) for x, col in enumerate(axis)
+                if row is not None and col is not None and rows[row][col] == "#"}
+    actual = set()
+    for run in path.split("M")[1:]:
+        match = re.fullmatch(r"(\d+) (\d+)h(\d+)v(\d+)H(\d+)z", run)
+        if not match:
+            raise ValueError(f"Unexpected SVG run: {run}")
+        x, y, width, height, left = map(int, match.groups())
+        if x != left or not 0 < width <= edge - x or not 0 < height <= edge - y:
+            raise ValueError(f"Invalid SVG bounds: {run}")
+        actual.update((i, j) for j in range(y, y + height) for i in range(x, x + width))
+    if actual != expected:
         raise ValueError(f"Thumbnail geometry mismatch: {profile}/{edge}")
-
-
-def closest_pitch(grid, edge):
-    # Enumerate candidates independently of the Rust rounding arithmetic.
-    return min(range(1, edge // grid + 1), key=lambda p: (abs(7 * grid * p - 6 * edge), -p))
 
 
 def grid_samples(binary, profile, count):
@@ -91,8 +109,7 @@ def mapping(grid, edge, scaled, circular, thumbnail=False):
     source_edge = 420 if scaled else edge
     margin = min(source_edge // 14, (source_edge - grid) // 2)
     pitch = (source_edge - 2 * margin) // grid
-    if thumbnail:
-        pitch = closest_pitch(grid, edge)
+    axis = thumbnail_axis(grid, edge) if thumbnail else None
     origin = (source_edge - grid * pitch) // 2
     positions = []
     visible = 0
@@ -101,6 +118,10 @@ def mapping(grid, edge, scaled, circular, thumbnail=False):
             if circular and (2 * x + 1 - edge) ** 2 + (2 * y + 1 - edge) ** 2 > edge ** 2:
                 continue
             visible += 1
+            if axis is not None:
+                if axis[x] is not None and axis[y] is not None:
+                    positions.append((axis[y], axis[x], visible - 1))
+                continue
             sx = (2 * x + 1) * source_edge // (2 * edge)
             sy = (2 * y + 1) * source_edge // (2 * edge)
             if origin <= sx < origin + grid * pitch and origin <= sy < origin + grid * pitch:

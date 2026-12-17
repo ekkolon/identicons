@@ -168,7 +168,7 @@ struct Cli {
     #[arg(long, value_name = "PX")]
     size: Option<u32>,
 
-    /// Round cell widths to the nearest pixel, allowing a smaller border.
+    /// Fit the grid to a narrow border by rounding cell boundaries.
     #[arg(long, conflicts_with = "margin")]
     thumbnail: bool,
 

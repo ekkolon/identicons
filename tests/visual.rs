@@ -151,6 +151,18 @@ fn palettes_and_identity_equality() {
 #[cfg(feature = "svg")]
 #[test]
 fn svg_paths_match_raster_and_propagate_writer_error() {
+    let icon = Identicon::from_seed(b"alice");
+    for layout in [
+        Layout::new(49, 2).unwrap(),
+        Layout::for_thumbnail(24, VisualProfile::AvatarV1).unwrap(),
+        Layout::for_thumbnail(47, VisualProfile::AvatarV1).unwrap(),
+    ] {
+        check_svg(&icon, layout);
+    }
+}
+
+#[cfg(feature = "svg")]
+fn check_svg(icon: &Identicon, layout: Layout) {
     use core::fmt;
 
     struct Reject;
@@ -160,9 +172,8 @@ fn svg_paths_match_raster_and_propagate_writer_error() {
         }
     }
 
-    let icon = Identicon::from_seed(b"alice");
-    let edge = 49;
-    let renderer = Renderer::new(&icon, Layout::new(edge, 2).unwrap()).unwrap();
+    let edge = layout.edge();
+    let renderer = Renderer::new(icon, layout).unwrap();
     let mut svg = String::new();
     renderer.write_svg(&mut svg).unwrap();
     assert_eq!(renderer.svg().to_string(), svg);
@@ -445,7 +456,7 @@ fn packed_indices_match_rgb_and_preserve_padding() {
 }
 
 #[test]
-fn thumbnail_grid_minimizes_distance_to_preferred_width() {
+fn thumbnail_margins_fit_every_supported_edge() {
     for profile in [VisualProfile::AvatarV1, VisualProfile::DenseV1] {
         let grid = u32::try_from(profile.grid()).unwrap();
         for edge in [0, grid - 1, Layout::MAX_EDGE + 1, u32::MAX] {
@@ -453,17 +464,57 @@ fn thumbnail_grid_minimizes_distance_to_preferred_width() {
         }
         for edge in grid..=Layout::MAX_EDGE {
             let layout = Layout::for_thumbnail(edge, profile).unwrap();
-            let pitch = (edge - 2 * layout.margin()) / grid;
-            let error = |p: u32| (7 * grid * p).abs_diff(6 * edge);
-            assert!((1..=edge / grid).contains(&pitch));
-            assert_eq!(layout.margin(), (edge - pitch * grid) / 2);
-            assert!(pitch == 1 || error(pitch) <= error(pitch - 1));
-            assert!(pitch == edge / grid || error(pitch) <= error(pitch + 1));
+            let span = edge - 2 * layout.margin();
+            assert!(span >= grid);
+            assert!(span < grid + 2 || (32 * layout.margin()).abs_diff(edge) <= 16);
         }
     }
     let profile = VisualProfile::AvatarV1;
     assert_eq!(Layout::for_profile(32, profile), Layout::new(32, 2));
-    assert_eq!(Layout::for_thumbnail(32, profile), Layout::new(32, 1));
+    for edge in [32, 64, 128, 256] {
+        let layout = Layout::for_thumbnail(edge, profile).unwrap();
+        assert_eq!(layout.margin(), edge / 32);
+    }
+}
+
+#[test]
+fn thumbnails_sample_the_grid_at_pixel_centers() {
+    for profile in [VisualProfile::AvatarV1, VisualProfile::DenseV1] {
+        let grid = profile.grid();
+        let icon = VisualConfig::default()
+            .with_profile(profile)
+            .with_symmetry(Symmetry::None)
+            .derive(b"", b"thumbnail");
+        for edge in [15, 16, 24, 27, 28, 31, 32, 33, 47, 48, 64, 79, 128, 255] {
+            if edge < grid {
+                continue;
+            }
+            let layout = Layout::for_thumbnail(u32::try_from(edge).unwrap(), profile).unwrap();
+            let renderer = Renderer::new(&icon, layout).unwrap();
+            let margin = layout.margin() as usize;
+            let span = edge - 2 * margin;
+            let cell = |p: usize| (2 * (p - margin) + 1) * grid / (2 * span);
+            let inside = margin..edge - margin;
+            let mut image = vec![0; renderer.rgb_len()];
+            renderer.render_rgb_into(&mut image).unwrap();
+            let mut row = vec![0; renderer.rgb_row_len()];
+            for y in 0..edge {
+                renderer.render_rgb_row(y, &mut row).unwrap();
+                assert_eq!(row, image[y * edge * 3..(y + 1) * edge * 3]);
+                for (x, pixel) in row.chunks_exact(3).enumerate() {
+                    let filled = inside.contains(&x)
+                        && inside.contains(&y)
+                        && icon.pattern().is_filled(cell(y), cell(x));
+                    let expected = if filled {
+                        icon.color()
+                    } else {
+                        icon.background()
+                    };
+                    assert_eq!(pixel, expected, "{profile:?} edge={edge} x={x} y={y}");
+                }
+            }
+        }
+    }
 }
 
 #[test]
