@@ -59,7 +59,7 @@ result.
 | --- | --- | --- |
 | 0 to 12 | Common prefix | ASCII `identicons` followed by `00 01 01` |
 | 13 | Domain | `02` for the pattern, `03` for the colour |
-| 14 | Profile | `01` for `AvatarV1`, `02` for `DenseV1` |
+| 14 | Profile | `01` for `AvatarV1`, `02` for `DenseV1`, `03` for `BlocksV1`, `04` for `ClassicV1` |
 | 15 | Symmetry | `01` for horizontal, `02` for vertical, `03` for none |
 | 16 | Counter | `00` for the first block, `01` for the second |
 | 17 to 80 | Identity | 64 digest bytes |
@@ -67,7 +67,18 @@ result.
 ### Pattern
 
 Start with pattern block zero. Read bytes in order, least significant
-bit first within each byte. A set bit fills a cell. Visit the independent
+bit first within each byte. Discard unused bits after the last row.
+
+| Profile | Grid | Bits with either reflection | Bits without reflection |
+| --- | --- | ---: | ---: |
+| `AvatarV1` | 15 × 15 | 120 | 225 |
+| `DenseV1` | 27 × 27 | 378 | 729 |
+| `BlocksV1` | 25 × 25 | 125 | 225 |
+| `ClassicV1` | 5 × 5 | 15 | 25 |
+
+#### AvatarV1, DenseV1 and ClassicV1
+
+A set bit fills a cell. Visit the independent
 rectangle from left to right, then top to bottom, without padding rows.
 
 | Symmetry | Independent rectangle | How to complete the grid |
@@ -80,15 +91,42 @@ Each centre line appears once. For example, horizontal `AvatarV1` reads
 eight bits per row for 15 rows. The eighth bit is the centre cell of
 each row. The first seven bits appear again in reverse order.
 
-| Profile | Grid | Bits with either reflection | Bits without reflection |
-| --- | --- | ---: | ---: |
-| `AvatarV1` | 15 × 15 | 120 | 225 |
-| `DenseV1` | 27 × 27 | 378 | 729 |
-
 Only `DenseV1` without reflection needs a second block. Read all 512 bits
 of block zero followed by the first 217 bits of block one. Ignore unused
 bits. If the entire grid is empty, fill the centre cell. Leave every
 other pattern unchanged.
+
+#### BlocksV1
+
+Divide the grid into five rows of five tiles. Each tile covers 5 × 5
+cells. The majority colour sets its silhouette. Two exceptions in each
+independently encoded region distinguish otherwise identical silhouettes.
+
+For either reflection, encode the left 13 columns first. Each tile row
+has widths 5, 5 and 3, including the centre column once. Without
+reflection, encode all five tiles at width 5. Visit tiles left to right
+and then top to bottom. There is no padding between tiles or rows.
+
+1. Read one base bit, where one means foreground.
+2. Read an unsigned integer `code` least significant bit first. Use eight
+   bits at width 5 or six bits at width 3.
+3. Number the `m = 5 * width` cells in the region from zero in row-major
+   order. Set `a = code mod m` and `b = (a + 1 + floor(code / m)) mod m`.
+4. Fill the region with the base bit and invert cells `a` and `b`.
+
+For horizontal reflection, copy columns 0 through 11 into columns 24
+through 13 in that order. For vertical reflection, do the same and then
+transpose the complete grid. Without reflection, use the grid as drawn.
+
+The majority recovers the base bit. The forward distance from `a` to
+`b` is at most 11 of 25 cells or 5 of 15, strictly less than half a
+cycle. The shorter direction therefore identifies `a` and the distance
+recovers the quotient. Every code has a distinct result and every region
+contains both colours. No blank handling is needed. The five tile rows
+consume `5 * (9 + 9 + 7) = 125` bits with reflection or `25 * 9 = 225`
+bits without it.
+
+#### Row representation
 
 In the Rust API, `Pattern::rows` returns one `u32` per row, with the
 leftmost cell in bit zero. The ASCII representation uses `#` for filled
@@ -183,11 +221,13 @@ foreground. This argument excludes cropping, resampling, lossy compression
 and display transformations.
 
 Let `B` be the number of independent pattern bits before blank handling.
-There are `(2^B - 1) * C` possible nonempty grid and colour combinations.
+For a palette of `C` colours, `BlocksV1` encodes `2^B * C` different
+images. The other profiles encode `(2^B - 1) * C` after blank handling.
 At most `2^512` can be reached from a 512-bit digest.
 
 Assume independent uniform hash outputs for distinct inputs. Given two
-distinct identity digests, the centre-only grid has probability `2 / 2^B`
+distinct identity digests, every `BlocksV1` pattern has probability
+`1 / 2^B`. In the other profiles the centre-only grid has probability `2 / 2^B`
 for each draw because two bit strings produce it. Every other nonempty
 grid has probability `1 / 2^B`. Each grid's probability splits evenly
 among `C` colours. Summing the squared image probabilities gives `q`,
@@ -198,7 +238,8 @@ digests match. For `n` distinct frames, the union bound follows by counting
 pairs. Here `^` denotes exponentiation.
 
 ```text
-q = (2^(-B) + 2^(1 - 2*B)) / C
+q = 2^(-B) / C                      for BlocksV1
+q = (2^(-B) + 2^(1 - 2*B)) / C     for the other profiles
 d = 2^(-512)
 p = d + (1 - d) * q
 Pr(any exact match) <= min(1, n * (n - 1) * p / 2)
@@ -213,6 +254,19 @@ the following values.
 | `AvatarV1` | None | 225 | `1.45e-52` |
 | `DenseV1` | Horizontal or vertical | 378 | `1.27e-98` |
 | `DenseV1` | None | 729 | `3.73e-137` |
+| `BlocksV1` | Horizontal or vertical | 125 | `1.84e-22` |
+| `BlocksV1` | None | 225 | `1.45e-52` |
+| `ClassicV1` | Horizontal or vertical | 15 | 1 |
+| `ClassicV1` | None | 25 | 1 |
+
+A mirrored `ClassicV1` image has just 32,767 nonempty shapes and
+2,097,088 shape and colour combinations with 64 colours. A mirrored
+`BlocksV1` image still has only 15 coarse silhouette bits. The other
+110 pattern bits depend on retaining the small markings.
+
+`VisualConfig::require_pattern_bits` and `--min-pattern-bits` check
+`min(B, 512)`, excluding colour. This measures encoding capacity.
+It cannot increase the entropy of an input or distinguish repeated seeds.
 
 These estimates describe accidental exact matches. Someone searching
 for *any* matching pair has a different task from someone trying to match

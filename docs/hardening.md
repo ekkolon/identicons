@@ -79,7 +79,13 @@ through an eight-byte window. The last row of an unmirrored 27 × 27
 grid starts at bit 702. Its window spans bytes 87 through 94 of the
 96-byte buffer. Keep the tests for bits 511 and 512, where the decoder
 crosses between hash blocks. The unit tests also cover each isolated
-pattern bit, trailing padding and the empty grid.
+pattern bit, trailing padding and the empty grid for direct cell mappings.
+
+The detailed block decoder reads seven or nine bits through a two-byte
+window and consumes at most 225 bits. The tile tests enumerate all 128
+centre codes and all 512 full codes, checking distinctness, bounds and
+the number of inverted cells. The Python model checks reflection and
+transposition independently of the packed implementation.
 
 The [reference generator](../scripts/generate-vectors.py) computes
 digests with Python's `hashlib` and paints RGB8 pixels directly. It shares
@@ -179,23 +185,24 @@ displayed cells, including reflections. For the first 4,096 seeds the
 test compares each grid with up to 64 preceding grids. The minimum
 only covers those pairs and does not measure human recognition.
 
-The visual review checks 84 binary inputs and configurations against
+The visual review checks 168 binary inputs and configurations against
 the Python reference. It compares digests, grid rows and both colours
-across two profiles, three symmetries and both built-in themes.
+across four profiles, three symmetries and both built-in themes.
 It rasterizes thumbnail SVG runs and compares the filled pixels with
 an independent reference that samples the grid at pixel centers.
 The Rust tests check rounded boundaries for every supported edge and
 compare all README images with decoded RGB output.
 
 For each profile the review samples 256 fixed numeric identities.
-The 76 scenarios combine square and circular crops with native layouts,
+The 152 scenarios combine square and circular crops with native layouts,
 thumbnail layouts and nearest-neighbour scaling from 420 pixels.
 For 16, 24 and 32 pixels it also computes exact box-filter coverage from
 420 pixels and marks pixels with at least half foreground coverage.
 Native layouts require at least one pixel per cell.
 
-The default corpus fails on an empty or duplicate binary shape. The
-report records four-connected foreground components in the original
+The review rejects empty shapes and changes to the duplicate count.
+The 256 identities have one repeated shape in mirrored `ClassicV1`
+before rendering and none in the other three profiles. The report records four-connected foreground components in the original
 grid, the visible area covered by the grid and by ink, and nearest
 neighbour distances as a fraction of visible pixels. The shape metrics
 ignore colour. A thresholded mask cannot predict human recognition.

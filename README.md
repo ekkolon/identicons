@@ -50,20 +50,7 @@ Choose `ClassicV1` for a completely flat grid if repeated shapes are fine.
 | `BlocksV1` | ![Alice with detail](docs/images/alice-blocks.png) | ![Bob with detail](docs/images/bob-blocks.png) | 125 |
 | `ClassicV1` | ![Alice on a flat grid](docs/images/alice-classic.png) | ![Bob on a flat grid](docs/images/bob-classic.png) | 15 |
 
-The thumbnail layout and both profiles above are available on this branch
-after 0.2.0. To require a minimum pattern capacity in Rust, check the
-configuration before deriving the avatar.
-
-```rust
-use identicons::{VisualConfig, VisualProfile};
-
-let config = VisualConfig::default()
-    .with_profile(VisualProfile::BlocksV1)
-    .require_pattern_bits(120)
-    .expect("profile must encode at least 120 pattern bits");
-let avatar = config.derive(b"", b"alice");
-```
-
+The thumbnail layout and these two profiles are new since 0.2.0.
 With horizontal symmetry and 64 colors, `BlocksV1` has 131 bits of
 variation in the original pixels. People can still confuse similar shapes,
 especially if an app scales down the image or crops it to a circle.
@@ -98,7 +85,29 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
 }
 ```
 
-Use stable, opaque identifiers rather than sensitive personal data.
+Use stable, opaque identifiers for seeds. Avoid sensitive personal data.
+
+### Require a minimum pattern capacity
+
+This example requires a build newer than 0.2.0. The check excludes color
+and runs before you supply a seed.
+
+```rust
+use identicons::{VisualConfig, VisualProfile};
+
+fn main() -> Result<(), Box<dyn std::error::Error>> {
+    let config = VisualConfig::default()
+        .with_profile(VisualProfile::BlocksV1)
+        .require_pattern_bits(120)
+        .ok_or("profile must encode at least 120 pattern bits")?;
+    let avatar = config.derive(b"", b"alice");
+    std::fs::write("blocks.png", avatar.to_png()?)?;
+    Ok(())
+}
+```
+
+### Rendering at small sizes
+
 For a 32-pixel avatar, `Layout::new(32, 1)` fits two pixels per cell
 with the default profile. The automatic proportional margin leaves room
 for one pixel per cell. For larger batches, reuse a caller-owned buffer

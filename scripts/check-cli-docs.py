@@ -24,6 +24,9 @@ def main(binary):
             "compact", "-o", "small.png")
         assert (Path(work) / "small.png").read_bytes().startswith(b"\x89PNG\r\n\x1a\n")
         assert run("--seed", "alice", "--format", "svg", "-o", "-").startswith(b"<svg ")
+        run("--seed", "alice", "--profile", "blocks", "--min-pattern-bits", "120",
+            "--thumbnail", "--size", "128", "-o", "blocks.png")
+        assert (Path(work) / "blocks.png").read_bytes().startswith(b"\x89PNG\r\n\x1a\n")
         info = json.loads(run("--seed", "alice", "--info-json"))
         assert info["schema_version"] == 1
         assert info["identity_format"] == "identicons-identity-v1-sha3-512"

@@ -636,8 +636,8 @@ fn minimum_pattern_bits_checks_the_selected_symmetry_before_reading_input() {
         .args(["--min-pattern-bits", "120", "--info-json"])
         .output()
         .unwrap();
-    assert!(!rejected.status.success());
-    assert!(rejected.stdout.is_empty());
+    assert_eq!(rejected.status.code(), Some(2));
+    assert_eq!(rejected.stdout, [] as [u8; 0]);
     assert!(String::from_utf8_lossy(&rejected.stderr).contains("provides 15"));
 
     for (axis, minimum, accepted) in [

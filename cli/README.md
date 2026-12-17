@@ -60,7 +60,8 @@ identicon --seed alice --profile dense --theme dark --size 128 -o dense.png
 
 | Option | Accepted values | Default |
 | --- | --- | --- |
-| `--profile` | `avatar` (15 × 15) or `dense` (27 × 27) | `avatar` |
+| `--profile` | `avatar`, `dense`, `blocks` or `classic` | `avatar` |
+| `--min-pattern-bits` | Required pattern capacity, 0 to 512 | Off |
 | `--symmetry` | `horizontal` (left to right), `vertical` (top to bottom) or `none` | `horizontal` |
 | `--theme` | `light` or `dark` | `light` |
 | `--size` | Square edge in pixels, up to 8,192 | `420` |
@@ -71,6 +72,31 @@ identicon --seed alice --profile dense --theme dark --size 128 -o dense.png
 | `--format` | `png`, `png-indexed` or `svg` | `png` |
 | `--compression` | `fast` or `compact` for PNG output | `fast` |
 | `--namespace` | UTF-8 text | Empty string |
+
+### Pattern capacity
+
+| Profile | Grid | Mirrored bits | Bits without symmetry |
+| --- | ---: | ---: | ---: |
+| `classic` | 5 × 5 | 15 | 25 |
+| `avatar` | 15 × 15 | 120 | 225 |
+| `blocks` | 25 × 25 | 125 | 225 |
+| `dense` | 27 × 27 | 378 | 729 |
+
+Builds after 0.2.0 add `blocks`, `classic` and `--min-pattern-bits`.
+For a bold 5 × 5 silhouette with fine detail, use the following command.
+
+```sh
+identicon --seed alice --profile blocks --min-pattern-bits 120 --thumbnail --size 128 -o blocks.png
+```
+
+The check counts pattern bits before blank handling, excludes colour and
+caps the result at the 512-bit digest length. If the chosen profile and
+symmetry fall short, the command exits with status 2 before reading the
+seed file or stdin. It leaves the profile and symmetry as selected.
+A flat mirrored `classic` grid has just 32,767 nonempty shapes. Increasing
+the image size cannot prevent repeats.
+
+### Size and margins
 
 The grid must fit inside the margins. For example, a 32-pixel image with
 the dense profile allows at most two pixels of margin on each side.
