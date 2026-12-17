@@ -32,12 +32,12 @@ identicon 42
 Supply exactly one source. These filenames apply to PNG output when
 you omit `--output`.
 
-| Input                      | Argument             | Default filename |
-| :------------------------- | :------------------- | :--------------- |
-| Unsigned 64-bit decimal ID | `42`                 | `42.png`         |
-| UTF-8 text                 | `--seed alice`       | `identicon.png`  |
-| Regular file               | `--seed-file 42.png` | `identicon.png`  |
-| Standard input             | `--stdin-bytes 5`    | `identicon.png`  |
+| Input | Argument | Default filename |
+| :--- | :--- | :--- |
+| Unsigned 64-bit decimal ID | `42` | `42.png` |
+| UTF-8 text | `--seed alice` | `identicon.png` |
+| Regular file | `--seed-file 42.png` | `identicon.png` |
+| Standard input | `--stdin-bytes 5` | `identicon.png` |
 
 ### Numeric IDs and text
 
@@ -81,30 +81,30 @@ This command selects a denser grid and a dark background.
 identicon --seed alice --profile dense --theme dark --size 128 --output dense.png
 ```
 
-| Option               | Value                                                              | Default          |
-| :------------------- | :----------------------------------------------------------------- | :--------------- |
-| `--profile`          | `avatar`, `dense`, `blocks` or `classic`                           | `avatar`         |
-| `--symmetry`         | `horizontal` (left to right), `vertical` (top to bottom) or `none` | `horizontal`     |
-| `--min-pattern-bits` | Minimum pattern capacity, 0 to 512                                 | Off              |
-| `--size`             | Edge in pixels, from the grid width to 8,192                       | `420`            |
-| `--margin`           | Minimum border in pixels on each side                              | Scaled to fit    |
-| `--thumbnail`        | Narrow border with rounded cell boundaries                         | Off              |
-| `--theme`            | `light` or `dark`                                                  | `light`          |
-| `--foreground`       | Comma-separated RGB hex colours                                    | Theme palette    |
-| `--background`       | One RGB hex colour                                                 | Theme background |
-| `--namespace`        | UTF-8 text                                                         | Empty string     |
+| Option | Value | Default |
+| :--- | :--- | :--- |
+| `--profile` | `avatar`, `dense`, `blocks` or `classic` | `avatar` |
+| `--symmetry` | `horizontal` (left to right), `vertical` (top to bottom) or `none` | `horizontal` |
+| `--min-pattern-bits` | Minimum pattern capacity, 0 to 512 | Off |
+| `--size` | Edge in pixels, from the grid width to 8,192 | `420` |
+| `--margin` | Minimum border in pixels on each side | Scaled to fit |
+| `--thumbnail` | Narrow border with rounded cell boundaries | Off |
+| `--theme` | `light` or `dark` | `light` |
+| `--foreground` | Comma-separated RGB hex colours | Theme palette |
+| `--background` | One RGB hex colour | Theme background |
+| `--namespace` | UTF-8 text | Empty string |
 
 ### Pattern capacity
 
 The table counts pattern bits before blank handling. Both reflection
 directions have the same capacity.
 
-| Profile   |    Grid | Mirrored bits | Bits without symmetry |
-| :-------- | ------: | ------------: | --------------------: |
-| `avatar`  | 15 × 15 |           120 |                   225 |
-| `dense`   | 27 × 27 |           378 |                   729 |
-| `blocks`  | 25 × 25 |           125 |                   225 |
-| `classic` |   5 × 5 |            15 |                    25 |
+| Profile | Grid | Mirrored bits | Bits without symmetry |
+| :--- | ---: | ---: | ---: |
+| `avatar` | 15 × 15 | 120 | 225 |
+| `dense` | 27 × 27 | 378 | 729 |
+| `blocks` | 25 × 25 | 125 | 225 |
+| `classic` | 5 × 5 | 15 | 25 |
 
 The `dense` grid has 729 cells without reflection, but the identity digest
 limits the capacity check to 512 bits. The check excludes colour.
@@ -164,10 +164,10 @@ identicon --seed alice --foreground '#17365d,#722040' \
 `--output` argument, SVG uses the same default names as PNG with the
 extension changed to `.svg`.
 
-| Option            | Value                                | Default            |
-| :---------------- | :----------------------------------- | :----------------- |
-| `--format`        | `png`, `png-indexed` or `svg`        | `png`              |
-| `--compression`   | `fast` or `compact` for PNG only     | `fast`             |
+| Option | Value | Default |
+| :--- | :--- | :--- |
+| `--format` | `png`, `png-indexed` or `svg` | `png` |
+| `--compression` | `fast` or `compact` for PNG only | `fast` |
 | `--output` (`-o`) | File path or `-` for standard output | Derived from input |
 
 Both PNG formats decode to the same RGB pixels. Indexed PNG uses one bit
@@ -213,25 +213,25 @@ Both flags skip image output unless you specify a file with
 When writing an image, the CLI emits metadata only after the file write
 succeeds. A subsequent stdout failure can leave the image on disk.
 
-| JSON field                 | Meaning                                                       |
-| :------------------------- | :------------------------------------------------------------ |
-| `schema_version`           | Integer, currently `1`                                        |
-| `identity_format`          | Identity format identifier                                    |
-| `digest`                   | 128 lowercase hexadecimal characters                          |
-| `foreground`, `background` | RGB colours in `#RRGGBB` notation                             |
-| `edge`                     | Image width and height in pixels                              |
-| `grid`                     | Array of rows, with `#` for foreground and `.` for background |
+| JSON field | Meaning |
+| :--- | :--- |
+| `schema_version` | Integer, currently `1` |
+| `identity_format` | Identity format identifier |
+| `digest` | 128 lowercase hexadecimal characters |
+| `foreground`, `background` | RGB colours in `#RRGGBB` notation |
+| `edge` | Image width and height in pixels |
+| `grid` | Array of rows, with `#` for foreground and `.` for background |
 
 Check the schema version and tolerate additional fields. The grid
 describes cells before scaling and excludes margins.
 
 ## Exit status
 
-| Code | Meaning                                    |
-| ---: | ------------------------------------------ |
-|    0 | Success, including help and version output |
-|    1 | Runtime or I/O failure                     |
-|    2 | Invalid arguments or image settings        |
+| Code | Meaning |
+| ---: | --- |
+| 0 | Success, including help and version output |
+| 1 | Runtime or I/O failure |
+| 2 | Invalid arguments or image settings |
 
 ## Privacy
 

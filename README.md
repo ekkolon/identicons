@@ -19,8 +19,8 @@ symmetry. Each image is 420 × 420 pixels, displayed here at 160 × 160.
 
 <!-- markdownlint-disable MD033 -->
 
-|                                 `alice`                                 |                                `bob`                                |
-| :---------------------------------------------------------------------: | :-----------------------------------------------------------------: |
+| `alice` | `bob` |
+| :---: | :---: |
 | <img src="docs/images/alice.png" alt="Identicon for alice" width="160"> | <img src="docs/images/bob.png" alt="Identicon for bob" width="160"> |
 
 <!-- markdownlint-enable MD033 -->
@@ -86,12 +86,12 @@ for numeric IDs, files, standard input, output formats and custom colours.
 Both rows use the default profile. Each image was rendered at the size
 shown, with margins of 1, 2, 4 and 8 pixels respectively.
 
-| Seed    |                     32 × 32                     |                     64 × 64                     |                     128 × 128                     |                     256 × 256                     |
-| :------ | :---------------------------------------------: | :---------------------------------------------: | :-----------------------------------------------: | :-----------------------------------------------: |
+| Seed | 32 × 32 | 64 × 64 | 128 × 128 | 256 × 256 |
+| :--- | :---: | :---: | :---: | :---: |
 | `alice` | ![Alice at 32 pixels](docs/images/alice-32.png) | ![Alice at 64 pixels](docs/images/alice-64.png) | ![Alice at 128 pixels](docs/images/alice-128.png) | ![Alice at 256 pixels](docs/images/alice-256.png) |
-| `bob`   |   ![Bob at 32 pixels](docs/images/bob-32.png)   |   ![Bob at 64 pixels](docs/images/bob-64.png)   |   ![Bob at 128 pixels](docs/images/bob-128.png)   |   ![Bob at 256 pixels](docs/images/bob-256.png)   |
+| `bob` | ![Bob at 32 pixels](docs/images/bob-32.png) | ![Bob at 64 pixels](docs/images/bob-64.png) | ![Bob at 128 pixels](docs/images/bob-128.png) | ![Bob at 256 pixels](docs/images/bob-256.png) |
 
-Reproduce Bob’s 64 × 64 sample with a two-pixel margin.
+Reproduce the 64 × 64 sample for `bob` with a two-pixel margin.
 
 ```sh
 identicon --seed bob --size 64 --margin 2 --output bob-64.png
@@ -107,21 +107,21 @@ pixels, so cell widths and heights can differ by one pixel.
 
 ### Pattern profiles
 
-| Rust profile         | CLI name  |    Grid | Mirrored pattern bits |
-| :------------------- | :-------- | ------: | --------------------: |
-| `AvatarV1` (default) | `avatar`  | 15 × 15 |                   120 |
-| `DenseV1`            | `dense`   | 27 × 27 |                   378 |
-| `BlocksV1`           | `blocks`  | 25 × 25 |                   125 |
-| `ClassicV1`          | `classic` |   5 × 5 |                    15 |
+| Rust profile | CLI name | Grid | Mirrored pattern bits |
+| :--- | :--- | ---: | ---: |
+| `AvatarV1` (default) | `avatar` | 15 × 15 | 120 |
+| `DenseV1` | `dense` | 27 × 27 | 378 |
+| `BlocksV1` | `blocks` | 25 × 25 | 125 |
+| `ClassicV1` | `classic` | 5 × 5 | 15 |
 
 For a GitHub-style silhouette, choose `BlocksV1` or `ClassicV1`. Both have
 a 5 × 5 arrangement of large squares. `BlocksV1` uses a finer grid to add
 small markings. `ClassicV1` leaves the squares solid. Neither profile
-reproduces GitHub’s output for a given account.
+reproduces GitHub's output for a given account.
 
-| Profile     |                        `alice`                         |                       `bob`                        |
-| :---------- | :----------------------------------------------------: | :------------------------------------------------: |
-| `BlocksV1`  |   ![Alice with detail](docs/images/alice-blocks.png)   |   ![Bob with detail](docs/images/bob-blocks.png)   |
+| Profile | `alice` | `bob` |
+| :--- | :---: | :---: |
+| `BlocksV1` | ![Alice with detail](docs/images/alice-blocks.png) | ![Bob with detail](docs/images/bob-blocks.png) |
 | `ClassicV1` | ![Alice on a flat grid](docs/images/alice-classic.png) | ![Bob on a flat grid](docs/images/bob-classic.png) |
 
 ### Minimum pattern capacity
@@ -158,12 +158,12 @@ No features are enabled by default. The allocation-free `no_std` core includes
 SHA3-512 identity derivation, namespaces and rendering into caller-owned
 RGB8, opaque RGBA8 and packed one-bit buffers.
 
-| Feature | Adds                                           |
-| :------ | :--------------------------------------------- |
-| `alloc` | Owned RGB buffers and ASCII strings            |
-| `std`   | Standard library support, including `alloc`    |
-| `png`   | RGB8 and indexed PNG encoding, including `std` |
-| `svg`   | Allocation-free SVG output                     |
+| Feature | Adds |
+| :--- | :--- |
+| `alloc` | Owned RGB buffers and ASCII strings |
+| `std` | Standard library support, including `alloc` |
+| `png` | RGB8 and indexed PNG encoding, including `std` |
+| `svg` | Allocation-free SVG output |
 
 ## Compatibility and security
 
