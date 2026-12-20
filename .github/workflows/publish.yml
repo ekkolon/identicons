@@ -103,7 +103,7 @@ jobs:
           persist-credentials: false
           fetch-depth: 0
         env: { GIT_DEFAULT_HASH: sha256 }
-      - uses: actions/download-artifact@d3f86a106a0bac45b974a628896c90dbdf5c8093 # v4.3.0
+      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
         with:
           name: release-candidate
           path: ${{ runner.temp }}/release-candidate
@@ -142,7 +142,7 @@ jobs:
           curl --fail --silent --show-error --location --proto '=https' --max-time 30 --retry 3 \
             https://github.com/ekkolon.gpg -o "$RUNNER_TEMP/release-signers.gpg"
           python3 scripts/verify-release-tag.py --tag "$GITHUB_REF_NAME" --key-file "$RUNNER_TEMP/release-signers.gpg"
-      - uses: actions/download-artifact@d3f86a106a0bac45b974a628896c90dbdf5c8093 # v4.3.0
+      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
         with:
           name: release-candidate
           path: ${{ runner.temp }}/release-candidate
@@ -204,7 +204,7 @@ jobs:
           curl --fail --silent --show-error --location --proto '=https' --max-time 30 --retry 3 \
             https://github.com/ekkolon.gpg -o "$RUNNER_TEMP/release-signers.gpg"
           python3 scripts/verify-release-tag.py --tag "$GITHUB_REF_NAME" --key-file "$RUNNER_TEMP/release-signers.gpg"
-      - uses: actions/download-artifact@d3f86a106a0bac45b974a628896c90dbdf5c8093 # v4.3.0
+      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
         with:
           name: release-candidate
           path: ${{ runner.temp }}/release-candidate
